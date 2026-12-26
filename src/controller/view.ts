@@ -61,7 +61,7 @@ export function renderControllerShell(root: HTMLElement): void {
       <section id="setupCard" class="ctrl-modal hidden">
         <p class="eyebrow">Terhubung ke TV!</p>
         <h2>Pilih Cara Mengendalikan Skateboard</h2>
-        <p class="ctrl-note">Pegang HP mendatar dengan dua tangan seperti setir. Beri jarak dari TV.</p>
+        <p class="ctrl-note">Pegang HP mendatar dengan dua tangan seperti setir. Tips: nyalakan <strong>Kunci Rotasi</strong> HP di posisi mendatar agar layar tidak ikut berputar.</p>
         <div class="setup-buttons">
           <button id="useMotionBtn" class="primary-btn" type="button">Pakai Gerakan (Setir Gyro)</button>
           <button id="useTouchBtn" class="accent-btn" type="button">Pakai Sentuhan (Gamepad)</button>
@@ -134,9 +134,9 @@ export function refreshControllerView(state: RemoteControllerState): void {
     performance.now() - state.lastSampleAt < 2000;
   $('calibrateReadyBtn').classList.toggle('hidden', !hasValidSensor);
 
-  // Landscape check
+  // Only show full-screen rotate hint during initial setup (NEVER block active controller!)
   const isPortrait = window.innerHeight > window.innerWidth + 40;
-  $('rotateHint').classList.toggle('hidden', !(state.joined && isPortrait));
+  $('rotateHint').classList.toggle('hidden', !(state.joined && !state.ready && isPortrait));
 
   // Steering wheel visual
   const deg = Math.round(state.tilt * 35);

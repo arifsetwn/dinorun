@@ -19,12 +19,17 @@ export function bindCalibration(
   const steering = new LandscapeSteeringController();
   let permissionRequest = 0;
   let sampleTimeout = 0;
+  let calibratedAngle: number | null = null;
 
   function screenAngle(): number {
     return (
       screen.orientation?.angle ??
       Number((window as unknown as { orientation?: number }).orientation || 0)
     );
+  }
+
+  function activeAngle(): number {
+    return calibratedAngle ?? screenAngle();
   }
 
   function detachSensors() {
@@ -49,7 +54,7 @@ export function bindCalibration(
 
     const res = steering.updateOrientation(
       { alpha: e.alpha, beta: e.beta, gamma: e.gamma },
-      screenAngle(),
+      activeAngle(),
       now,
     );
 
@@ -88,7 +93,7 @@ export function bindCalibration(
     }
     const gesture = steering.updateAcceleration(
       e.acceleration,
-      screenAngle(),
+      activeAngle(),
       performance.now(),
     );
     if (gesture) {
@@ -99,12 +104,20 @@ export function bindCalibration(
 
   function tryLockLandscape() {
     try {
+      const root = document.documentElement;
       const orient = screen.orientation as unknown as {
         lock?: (mode: string) => Promise<void>;
       };
-      void orient?.lock?.('landscape')?.catch(() => {});
+      if (!document.fullscreenElement && root.requestFullscreen) {
+        void root
+          .requestFullscreen()
+          .then(() => orient?.lock?.('landscape'))
+          .catch(() => orient?.lock?.('landscape')?.catch(() => {}));
+      } else {
+        void orient?.lock?.('landscape')?.catch(() => {});
+      }
     } catch {
-      // Ignore unsupported browsers
+      // Ignore unsupported browsers (e.g. iOS Safari)
     }
   }
 
@@ -182,6 +195,8 @@ export function bindCalibration(
       refresh();
       return false;
     }
+    // Freeze the calibrated hardware screen angle so accidental OS portrait auto-rotate never resets steering!
+    calibratedAngle = screenAngle();
     state.lane = 0;
     state.tilt = 0;
     state.ready = true;
@@ -211,6 +226,7 @@ export function bindCalibration(
   };
 
   function switchToSetup() {
+    calibratedAngle = null;
     state.ready = false;
     state.sensorText =
       state.mode === 'motion'
@@ -220,16 +236,9 @@ export function bindCalibration(
   }
 
   function onOrientationChange() {
-    if (state.mode === 'motion' && state.ready) {
-      steering.invalidate();
-      state.lastSampleAt = 0;
-      state.ready = false;
-      state.sensorText =
-        'Orientasi layar berubah. Pegang HP mendatar lalu ketuk Kalibrasi & Siap.';
-      emitReady();
-    } else {
-      refresh();
-    }
+    // Do NOT invalidate calibration or kick back to setup when the user is already ready/playing!
+    // Hardware DeviceOrientation stays accurate using the frozen `calibratedAngle`.
+    refresh();
   }
 
   screen.orientation?.addEventListener('change', onOrientationChange);
