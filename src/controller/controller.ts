@@ -2,6 +2,7 @@ import type { Socket } from 'socket.io-client';
 import { initialState, type GameEventType, type GameState } from '../shared';
 import { bindCalibration } from './calibration';
 import { bindControllerButtons } from './controls';
+import { ScreenKeepAwake } from './wakeLock';
 import {
   createRemoteState,
   refreshControllerView,
@@ -31,6 +32,7 @@ export function mountController(root: HTMLElement, socket: Socket): void {
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
   const state = createRemoteState();
+  const keepAwake = new ScreenKeepAwake();
   const token = controllerToken();
   let activeCode = '';
   let lastSteerSent = 0;
@@ -95,6 +97,7 @@ export function mountController(root: HTMLElement, socket: Socket): void {
   });
 
   socket.on('room:closed', (info?: { reason?: string }) => {
+    void keepAwake.disable();
     state.joined = false;
     state.ready = false;
     activeCode = '';
@@ -121,11 +124,21 @@ export function mountController(root: HTMLElement, socket: Socket): void {
     }
   });
 
+  // Keep screen awake on any user tap while controller is active
+  root.addEventListener(
+    'pointerdown',
+    () => {
+      if (state.joined) void keepAwake.enable();
+    },
+    { passive: true },
+  );
+
   // Join form
   const form = $<HTMLFormElement>('joinForm');
   const input = $<HTMLInputElement>('joinCodeInput');
   form.onsubmit = (e) => {
     e.preventDefault();
+    void keepAwake.enable();
     joinRoom(input.value.trim());
   };
 
