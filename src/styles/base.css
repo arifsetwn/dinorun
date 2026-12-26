@@ -64,7 +64,16 @@ button {
   cursor: pointer;
   border: 3px solid var(--ink);
   border-radius: 14px;
-  transition: transform 0.08s ease, box-shadow 0.08s ease;
+  transition: transform 0.1s ease, box-shadow 0.1s ease, outline-color 0.1s ease;
+}
+
+/* High-visibility 10-foot TV Remote focus ring */
+button:focus-visible {
+  outline: 5px solid #facc15;
+  outline-offset: 4px;
+  transform: scale(1.045);
+  box-shadow: 0 0 0 8px rgba(30, 42, 34, 0.55), 0 6px 0 var(--ink);
+  z-index: 5;
 }
 
 button:active {

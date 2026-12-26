@@ -14,6 +14,14 @@ import {
 } from './quality';
 import { DinoScene } from './scene';
 import { IntroStoryPlayer } from './story';
+import {
+  findNextButton,
+  focusElement,
+  getVisibleButtons,
+  isTvBackKey,
+  isTvSelectKey,
+  type NavDirection,
+} from './tvFocus';
 import { renderHostShell, updateHostView } from './view';
 
 export function mountHost(root: HTMLElement, socket: Socket): void {
@@ -78,6 +86,22 @@ export function mountHost(root: HTMLElement, socket: Socket): void {
   applyMotionUI();
   applyAudioUI();
 
+  function focusPrimaryForScreen() {
+    if (story.isPlaying) {
+      focusElement($('storyNextBtn'));
+      return;
+    }
+    const phase = engine.state.phase;
+    if (phase === 'lobby') {
+      const startBtn = connected && ready ? $('startReadyBtn') : $('startKeyboardBtn');
+      focusElement(startBtn);
+    } else if (phase === 'paused') {
+      focusElement($('resumeBtn'));
+    } else if (phase === 'finished') {
+      focusElement($('playAgainBtn'));
+    }
+  }
+
   function beginRun(forceStory = false) {
     audio.unlock();
     if (forceStory || !storyWatched) {
@@ -88,6 +112,7 @@ export function mountHost(root: HTMLElement, socket: Socket): void {
         syncView();
         emitState(true);
       });
+      focusPrimaryForScreen();
       return;
     }
     engine.startRun();
@@ -325,23 +350,96 @@ export function mountHost(root: HTMLElement, socket: Socket): void {
     applyQuality(next);
   };
 
-  // Keyboard controls (direct play on laptop without phone)
+  // TV Remote (D-Pad / OK / Back) + Keyboard controls
   window.addEventListener('keydown', (e) => {
     if (e.repeat) return;
+
+    const dirMap: Record<string, NavDirection> = {
+      ArrowUp: 'up',
+      ArrowDown: 'down',
+      ArrowLeft: 'left',
+      ArrowRight: 'right',
+    };
+    const navDir = dirMap[e.key];
+
+    // 1. Story cutscene navigation (D-Pad between Skip/Next, OK advances, Back skips)
     if (story.isPlaying) {
-      if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowRight') {
+      if (isTvBackKey(e)) {
         e.preventDefault();
-        story.advance();
-      } else if (e.key === 'Escape') {
         story.finish();
+        return;
+      }
+      if (navDir) {
+        e.preventDefault();
+        const btns = getVisibleButtons($('storyOverlay'));
+        const next = findNextButton(document.activeElement as HTMLElement | null, btns, navDir);
+        focusElement(next);
+        return;
+      }
+      if (isTvSelectKey(e)) {
+        e.preventDefault();
+        const active = document.activeElement as HTMLButtonElement | null;
+        if (active && $('storyOverlay').contains(active) && active.tagName === 'BUTTON') {
+          active.click();
+        } else {
+          story.advance();
+        }
       }
       return;
     }
+
+    // 2. Menu / Lobby / Paused / Results -> Spatial TV Remote D-Pad navigation
+    const inMenu =
+      engine.state.phase === 'lobby' ||
+      engine.state.phase === 'paused' ||
+      engine.state.phase === 'finished';
+
+    if (inMenu) {
+      if (isTvBackKey(e)) {
+        e.preventDefault();
+        if (engine.state.phase === 'paused') {
+          engine.resume();
+          audio.startMusic();
+          syncView();
+          emitState(true);
+        } else if (engine.state.phase === 'finished') {
+          engine.returnToLobby();
+          syncView();
+          emitState(true);
+          focusPrimaryForScreen();
+        }
+        return;
+      }
+      if (navDir) {
+        e.preventDefault();
+        const scope =
+          engine.state.phase === 'paused' ? $('centerOverlay') : document;
+        const btns = getVisibleButtons(scope);
+        const next = findNextButton(document.activeElement as HTMLElement | null, btns, navDir);
+        focusElement(next);
+        return;
+      }
+      if (isTvSelectKey(e)) {
+        const active = document.activeElement as HTMLButtonElement | null;
+        if (active && active.tagName === 'BUTTON' && active.offsetParent !== null) {
+          e.preventDefault();
+          active.click();
+        } else {
+          e.preventDefault();
+          focusPrimaryForScreen();
+        }
+      }
+      return;
+    }
+
+    // 3. Active Gameplay (works with Keyboard AND TV Remote D-Pad!)
     if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+      e.preventDefault();
       engine.shiftLane(-1);
     } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+      e.preventDefault();
       engine.shiftLane(1);
-    } else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === ' ') {
+    } else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || isTvSelectKey(e)) {
       if (engine.state.phase === 'playing') {
         e.preventDefault();
         engine.jump();
@@ -351,14 +449,14 @@ export function mountHost(root: HTMLElement, socket: Socket): void {
         e.preventDefault();
         engine.slide();
       }
-    } else if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') {
-      if (engine.state.phase === 'playing') engine.pause();
-      else if (engine.state.phase === 'paused') engine.resume();
-      syncView();
-      emitState(true);
-    } else if (e.key === 'Enter') {
-      if (engine.state.phase === 'lobby' || engine.state.phase === 'finished') {
-        beginRun(false);
+    } else if (e.key === 'p' || e.key === 'P' || isTvBackKey(e)) {
+      e.preventDefault();
+      if (engine.state.phase === 'playing') {
+        engine.pause();
+        audio.stopMusic();
+        syncView();
+        emitState(true);
+        focusPrimaryForScreen();
       }
     }
   });
@@ -410,16 +508,21 @@ export function mountHost(root: HTMLElement, socket: Socket): void {
       engine.state.phase === 'playing' ||
       engine.state.phase === 'countdown'
     ) {
-      if (engine.state.phase === 'paused' || engine.state.phase === 'finished') {
+      const phaseChanged = engine.state.phase !== prevPhase;
+      if (phaseChanged && (engine.state.phase === 'paused' || engine.state.phase === 'finished')) {
         audio.stopMusic();
       }
       syncView();
-      emitState(engine.state.phase !== prevPhase);
+      emitState(phaseChanged);
+      if (phaseChanged && (engine.state.phase === 'lobby' || engine.state.phase === 'paused' || engine.state.phase === 'finished')) {
+        focusPrimaryForScreen();
+      }
     }
     requestAnimationFrame(frame);
   }
 
   syncView();
+  focusPrimaryForScreen();
   socket.connect();
   requestAnimationFrame(frame);
 }

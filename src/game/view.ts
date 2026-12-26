@@ -38,10 +38,16 @@ export function renderHostShell(root: HTMLElement): void {
         <button id="skipTutorialBtn" class="ghost-btn" type="button">Lewati Latihan ⏭</button>
       </div>
 
+      <div id="tvRemoteBar" class="tv-remote-bar" aria-hidden="true">
+        <span><kbd>▲▼◀▶</kbd> Pilih</span>
+        <span><kbd>OK</kbd> Tekan</span>
+        <span><kbd>BACK</kbd> Jeda / Kembali</span>
+      </div>
+
       <section id="lobbyPanel" class="lobby-card">
         <p class="eyebrow">Lari dari T-Rex! · Kontrol Setir HP</p>
         <h1>Siap Meluncur Bersama Raka?</h1>
-        <p class="lead">Pindai QR dengan kamera HP, pegang mendatar seperti setir, lalu bantu Raka kabur naik skateboard dari kejaran T-Rex!</p>
+        <p class="lead">Pindai QR di HP (pegang mendatar seperti setir), atau langsung main memakai Remote TV / Keyboard.</p>
 
         <div class="pairing-box">
           <img id="qrImg" class="qr-img" alt="Kode QR sambungkan HP" />
@@ -54,22 +60,23 @@ export function renderHostShell(root: HTMLElement): void {
         </div>
 
         <div class="player-picker" role="group" aria-label="Pilih ikon pemain">
-          <span>Ikon Pemain:</span>
-          <button class="icon-btn active" data-icon="🛹" type="button">🛹</button>
-          <button class="icon-btn" data-icon="🦖" type="button">🦖</button>
-          <button class="icon-btn" data-icon="⭐" type="button">⭐</button>
-          <button class="icon-btn" data-icon="🚀" type="button">🚀</button>
+          <span>Pemain:</span>
+          <div class="icon-group">
+            <button class="icon-btn active" data-icon="🛹" type="button" aria-label="Pemain Skateboard">🛹</button>
+            <button class="icon-btn" data-icon="🦖" type="button" aria-label="Pemain Dino">🦖</button>
+            <button class="icon-btn" data-icon="⭐" type="button" aria-label="Pemain Bintang">⭐</button>
+            <button class="icon-btn" data-icon="🚀" type="button" aria-label="Pemain Roket">🚀</button>
+          </div>
         </div>
 
         <div class="lobby-actions">
-          <button id="startKeyboardBtn" class="primary-btn" type="button">Coba pakai Keyboard</button>
-          <button id="startReadyBtn" class="accent-btn hidden" type="button">Mulai Lari!</button>
+          <button id="startReadyBtn" class="accent-btn hidden" type="button">▶ Mulai Lari (HP Siap!)</button>
+          <button id="startKeyboardBtn" class="primary-btn" type="button">▶ Mulai Main di TV</button>
         </div>
         <div class="lobby-secondary">
           <button id="startTutorialBtn" class="ghost-btn" type="button">🎓 Latihan 3 Gerakan</button>
-          <button id="watchStoryBtn" class="ghost-btn" type="button">🎬 Tonton Cerita Raka</button>
+          <button id="watchStoryBtn" class="ghost-btn" type="button">🎬 Cerita Raka</button>
         </div>
-        <p class="keyboard-tip">Keyboard: ←/→ pindah jalur · ↑/Spasi lompat · ↓ meluncur · P jeda</p>
       </section>
 
       <div id="storyOverlay" class="story-overlay hidden">
@@ -150,6 +157,11 @@ export function updateHostView(state: GameState, opts: {
   $('hudStats').classList.toggle('hidden', !isRunning);
   $('resultsPanel').classList.toggle('hidden', !isFinished);
   $('endSessionBtn').classList.toggle('hidden', !opts.connected && isLobby);
+  $('tvRemoteBar').classList.toggle('hidden', isRunning && state.phase === 'playing');
+  // Keep topbar uncluttered during active gameplay (settings accessible in Lobby & Pause)
+  const showSettings = isLobby || state.phase === 'paused' || isFinished;
+  $('motionBtn').classList.toggle('hidden', !showSettings);
+  $('liteBtn').classList.toggle('hidden', !showSettings);
 
   // Tutorial banner
   const tutBanner = $('tutorialBanner');
