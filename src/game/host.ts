@@ -60,7 +60,10 @@ export function mountHost(root: HTMLElement, socket: Socket): void {
     scene.setReducedMotion(reducedMotion);
   }
   const story = new IntroStoryPlayer();
-  const audio = new DinoAudio(applyAudioUI);
+  const audio = new DinoAudio(() => {
+    applyAudioUI();
+    if (connected) emitState(true);
+  });
 
   function applyQuality(mode: QualityPreference) {
     qualityMode = mode;
@@ -87,7 +90,9 @@ export function mountHost(root: HTMLElement, socket: Socket): void {
   }
 
   function applyAudioUI() {
-    $('audioBtn').textContent = audio.isBlocked ? 'Aktifkan suara' : audio.isMuted ? 'Suara mati' : 'Suara aktif';
+    $('audioBtn').textContent = audio.isMuted ? 'Suara mati'
+      : !audio.isBlocked ? 'Suara aktif'
+      : connected ? 'Suara di HP' : 'Suara siap';
     syncMusic();
   }
 
@@ -106,9 +111,11 @@ export function mountHost(root: HTMLElement, socket: Socket): void {
   applyAudioUI();
   document.addEventListener('visibilitychange', syncMusic);
   // A phone's Socket.IO event cannot grant playback permission on the TV.
-  window.addEventListener('click', (event) => {
-    if (event.target !== $('audioBtn') && audio.isBlocked) audio.unlock();
-  });
+  for (const type of ['pointerdown', 'pointerup', 'touchend', 'click']) {
+    window.addEventListener(type, (event) => {
+      if (audio.isBlocked && event.target !== $('audioBtn')) audio.unlock();
+    }, { capture: true, passive: true });
+  }
 
   function focusPrimaryForScreen() {
     if (story.isPlaying) {
@@ -178,6 +185,7 @@ export function mountHost(root: HTMLElement, socket: Socket): void {
     const now = performance.now();
     if (!force && now - lastStateSent < 80) return;
     lastStateSent = now;
+    engine.state.audioOnPhone = audio.isBlocked;
     if (socket.connected) socket.emit('game:state', engine.state);
   };
 
@@ -189,7 +197,7 @@ export function mountHost(root: HTMLElement, socket: Socket): void {
         { duration: 280 },
       );
     }
-    if (connected && socket.connected) socket.emit('game:event', ev);
+    if (connected && socket.connected) socket.emit('game:event', ev, engine.state.victory);
     if (ev === 'roar' || ev === 'stumble') {
       const roar = $('roarCallout');
       roar.textContent = ev === 'roar' ? 'ROAR!' : 'AWAS!';
@@ -248,6 +256,7 @@ export function mountHost(root: HTMLElement, socket: Socket): void {
     (info: { connected: boolean; ready: boolean; graceMs?: number }) => {
       const justJoined = info.connected && !connected;
       connected = info.connected;
+      applyAudioUI();
       ready = info.ready;
       if (justJoined && engine.state.phase === 'lobby') lobbyScreen('prep');
       if (!info.connected && info.graceMs) {
@@ -265,6 +274,7 @@ export function mountHost(root: HTMLElement, socket: Socket): void {
 
   socket.on('room:expired', () => {
     connected = false;
+    applyAudioUI();
     ready = false;
     disconnectedGrace = false;
     engine.resetSessionRecords();
@@ -312,9 +322,10 @@ export function mountHost(root: HTMLElement, socket: Socket): void {
 
   // UI buttons
   $('audioBtn').onclick = () => {
-    if (!audio.isBlocked) audio.toggleMute();
+    if (!audio.isBlocked || connected) audio.toggleMute();
     if (!audio.isMuted) audio.unlock();
     applyAudioUI();
+    emitState(true);
   };
   $('motionBtn').onclick = () => {
     reducedMotion = !reducedMotion;
@@ -415,6 +426,7 @@ export function mountHost(root: HTMLElement, socket: Socket): void {
   $('endSessionBtn').onclick = () => {
     socket.emit('room:end');
     connected = false;
+    applyAudioUI();
     ready = false;
     disconnectedGrace = false;
     engine.resetSessionRecords();

@@ -45,6 +45,7 @@ export interface SessionRecord {
 }
 
 export interface GameState {
+  audioOnPhone?: boolean;
   phase: GamePhase;
   mode: GameMode;
   round: number;

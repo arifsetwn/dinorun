@@ -307,13 +307,13 @@ export function createDinoServer(options?: {
       }
     });
 
-    socket.on('game:event', (event: GameEventType) => {
+    socket.on('game:event', (event: GameEventType, victory?: boolean) => {
       const room = getRoom();
       if (role !== 'host' || room?.hostId !== socket.id || typeof event !== 'string') {
         return;
       }
       if (room.controllerId) {
-        io.to(room.controllerId).emit('game:event', event);
+        io.to(room.controllerId).emit('game:event', event, victory === true);
       }
     });
 

@@ -18,7 +18,7 @@ export class DinoAudio {
   constructor(private readonly onStateChange: () => void = () => {}) {}
 
   get isBlocked(): boolean {
-    return !this.muted && !!this.ctx && this.ctx.state !== 'running';
+    return !this.muted && this.ctx?.state !== 'running';
   }
 
   get isMuted(): boolean {
@@ -58,7 +58,7 @@ export class DinoAudio {
       this.bgmGain.gain.value = 0.22;
       this.bgmGain.connect(this.masterGain);
     }
-    if (this.ctx.state === 'suspended') {
+    if (this.ctx.state !== 'running' && this.ctx.state !== 'closed') {
       void this.ctx.resume().catch(() => this.onStateChange());
     }
   }

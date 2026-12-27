@@ -1,3 +1,4 @@
+import { DinoAudio } from '../audio/audio';
 import type { Socket } from 'socket.io-client';
 import { initialState, type GameEventType, type GameState } from '../shared';
 import { bindCalibration } from './calibration';
@@ -37,6 +38,28 @@ export function mountController(root: HTMLElement, socket: Socket): void {
   let activeCode = '';
   let lastSteerSent = 0;
 
+  // A QR join does not count as a gesture on the TV. Use only one speaker.
+  const audio = new DinoAudio(syncPhoneMusic);
+  function phoneOutput() {
+    return state.joined && state.game.audioOnPhone && !document.hidden;
+  }
+  function syncPhoneMusic() {
+    const phase = state.game.phase;
+    if (phoneOutput() && !audio.isBlocked && phase !== 'paused' && phase !== 'finished') {
+      audio.startMusic();
+    } else {
+      audio.stopMusic();
+    }
+  }
+  function unlockPhone() {
+    if (audio.isBlocked && (!state.joined || state.game.audioOnPhone)) {
+      audio.unlock();
+      syncPhoneMusic();
+    }
+  }
+  for (const type of ['pointerup', 'touchend', 'click', 'keydown']) {
+    root.addEventListener(type, unlockPhone, { capture: true, passive: true });
+  }
   const refresh = () => refreshControllerView(state);
 
   const emitReady = () => {
@@ -75,6 +98,8 @@ export function mountController(root: HTMLElement, socket: Socket): void {
         state.joined = res.ok;
         if (res.ok) {
           state.game = res.state ?? initialState('kids');
+          unlockPhone();
+          syncPhoneMusic();
           state.statusText = `Room ${code} terhubung!`;
           history.replaceState(null, '', `/controller?room=${code}`);
           emitReady();
@@ -92,6 +117,7 @@ export function mountController(root: HTMLElement, socket: Socket): void {
 
   socket.on('disconnect', () => {
     state.joined = false;
+    syncPhoneMusic();
     state.statusText = 'Koneksi terputus. Mencoba menyambung kembali…';
     refresh();
   });
@@ -99,6 +125,7 @@ export function mountController(root: HTMLElement, socket: Socket): void {
   socket.on('room:closed', (info?: { reason?: string }) => {
     void keepAwake.disable();
     state.joined = false;
+    syncPhoneMusic();
     state.ready = false;
     activeCode = '';
     state.game = initialState('kids');
@@ -107,11 +134,15 @@ export function mountController(root: HTMLElement, socket: Socket): void {
   });
 
   socket.on('game:state', (next: GameState) => {
+    const switchedToPhone = next.audioOnPhone && !state.game.audioOnPhone;
     state.game = next;
+    if (switchedToPhone) unlockPhone();
+    syncPhoneMusic();
     refresh();
   });
 
-  socket.on('game:event', (ev: GameEventType) => {
+  socket.on('game:event', (ev: GameEventType, victory = false) => {
+    if (phoneOutput()) audio.playEvent(ev, victory);
     if (ev === 'golden_egg' || ev === 'powerup') navigator.vibrate?.(25);
     else if (ev === 'stumble' || ev === 'roar') navigator.vibrate?.([80, 60, 80]);
     else if (ev === 'caught') navigator.vibrate?.([120, 70, 120]);
@@ -119,6 +150,7 @@ export function mountController(root: HTMLElement, socket: Socket): void {
 
   // Auto-pause if player backgrounds browser tab
   document.addEventListener('visibilitychange', () => {
+    syncPhoneMusic();
     if (document.hidden && state.joined && state.game.phase === 'playing') {
       socket.emit('player:action', 'pause');
     }

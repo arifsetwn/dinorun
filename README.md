@@ -23,6 +23,10 @@ Dirancang khusus untuk anak usia 7 tahun & keluarga di ruang tamu, dengan mode *
    - **Condongkan bagian atas HP ke depan**: menunduk di bawah Pteranodon.
    - Tahan **Luruskan Setir** kapan saja jika posisi tengah bergeser.
 
+### Suara dan musik
+
+Musik dan efek suara aktif sejak awal. Jika browser TV menahan audio, HP akan memutarnya setelah tersambung atau saat kamu memilih kontrol. Tekan tombol arah pada remote TV untuk memindahkan suara ke TV. Tombol suara di TV bisa membisukan keduanya.
+
 ## Cara bermain dengan Keyboard
 
 Pilih **Main di TV**, lalu **Santai** (tiga nyawa) atau **Tantangan** (lebih cepat). Tekan **Mulai Lari**.
