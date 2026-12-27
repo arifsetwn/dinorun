@@ -1,6 +1,6 @@
 # Dino Run — Lari dari T-Rex! 🛹🦖
 
-Bantu **Raka** kabur naik skateboard menyusuri Hutan Purba dari kejaran **T-Rex** sampai **Garis Finish 500 m**! Gunakan HP secara mendatar (lanskap) seperti setir untuk belok, sentak ke atas untuk *ollie* (lompat), dan condongkan ke depan untuk meluncur—atau main langsung pakai keyboard di laptop.
+Bantu **Raka** kabur naik skateboard menyusuri Hutan Purba dari kejaran **T-Rex** sampai **Garis Finish 500 m**! Gunakan HP secara mendatar (lanskap) seperti setir untuk belok, sentak ke atas untuk *ollie* (lompat), dan condongkan ke depan untuk menunduk—atau main langsung pakai keyboard di laptop.
 
 Dirancang khusus untuk anak usia 7 tahun & keluarga di ruang tamu, dengan mode **Ringan/Auto** agar tetap lancar di Smart TV RAM 2 GB.
 
@@ -16,11 +16,11 @@ Dirancang khusus untuk anak usia 7 tahun & keluarga di ruang tamu, dengan mode *
 2. Pindai kode QR di layar dengan kamera HP (atau masukkan kode 6 digit).
 3. Putar HP mendatar (**lanskap**) dan pegang dengan dua tangan seperti setir.
 4. Pilih **Setir Gerak** dan izinkan akses sensor (memerlukan **HTTPS**), lalu ketuk **Kalibrasi & Siap!**.
-   - Belum HTTPS atau ingin pakai tombol? Pilih **Tombol Sentuh** (jempol kiri `◀ / ▶`, jempol kanan `▲ Lompat / ▼ Meluncur`).
+   - Belum HTTPS atau ingin pakai tombol? Pilih **Tombol Sentuh** (jempol kiri `◀ / ▶`, jempol kanan `▲ Lompat / ↓ Menunduk`).
 5. Pilih **Santai** atau **Tantangan** di TV atau HP. Ketuk **Mulai Lari!** di HP (atau pilih **Latihan** dulu untuk pemanasan aman).
    - **Putar setir kiri / kanan**: pindah 3 jalur menghindari Batu Purba.
    - **Sentak HP ke atas / tarik atas**: *Ollie* melompati Batang Kayu.
-   - **Condongkan bagian atas HP ke depan**: meluncur di bawah Pteranodon.
+   - **Condongkan bagian atas HP ke depan**: menunduk di bawah Pteranodon.
    - Tahan **Luruskan Setir** kapan saja jika posisi tengah bergeser.
 
 ## Cara bermain dengan Keyboard
@@ -28,7 +28,7 @@ Dirancang khusus untuk anak usia 7 tahun & keluarga di ruang tamu, dengan mode *
 Pilih **Main di TV**, lalu **Santai** (tiga nyawa) atau **Tantangan** (lebih cepat). Tekan **Mulai Lari**.
 - `←` / `→` atau `A` / `D` — pindah jalur
 - `↑` / `W` / `Spasi` — lompat (*ollie*)
-- `↓` / `S` — meluncur
+- `↓` / `S` — menunduk
 - `P` / `Esc` — jeda / lanjutkan
 
 ## Optimasi TV RAM Rendah (≤ 2 GB)

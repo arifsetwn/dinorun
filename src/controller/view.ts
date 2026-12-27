@@ -100,7 +100,7 @@ export function renderControllerShell(root: HTMLElement): void {
 
           <div class="thumb-zone right-zone">
             <button id="btnJump" class="pad-btn action jump" type="button" aria-label="Lompat">↑ Lompat</button>
-            <button id="btnSlide" class="pad-btn action slide" type="button" aria-label="Meluncur">↓ Luncur</button>
+            <button id="btnSlide" class="pad-btn action slide" type="button" aria-label="Menunduk">↓ Menunduk</button>
           </div>
         </div>
 

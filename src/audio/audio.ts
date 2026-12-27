@@ -14,12 +14,11 @@ export class DinoAudio {
   private bgmStep = 0;
   private bgmRunning = false;
 
-  constructor() {
-    try {
-      this.muted = localStorage.getItem('dino-run-muted') === '1';
-    } catch {
-      this.muted = false;
-    }
+  // Mute only the current session. Each new game page starts with sound enabled.
+  constructor(private readonly onStateChange: () => void = () => {}) {}
+
+  get isBlocked(): boolean {
+    return !this.muted && !!this.ctx && this.ctx.state !== 'running';
   }
 
   get isMuted(): boolean {
@@ -28,11 +27,6 @@ export class DinoAudio {
 
   toggleMute(): boolean {
     this.muted = !this.muted;
-    try {
-      localStorage.setItem('dino-run-muted', this.muted ? '1' : '0');
-    } catch {
-      // Ignore restricted storage
-    }
     if (this.masterGain && this.ctx) {
       this.masterGain.gain.setTargetAtTime(
         this.muted ? 0 : 0.7,
@@ -50,7 +44,12 @@ export class DinoAudio {
         (window as unknown as { webkitAudioContext: typeof AudioContext })
           .webkitAudioContext;
       if (!AC) return;
-      this.ctx = new AC();
+      try {
+        this.ctx = new AC();
+      } catch {
+        return;
+      }
+      this.ctx.onstatechange = this.onStateChange;
       this.masterGain = this.ctx.createGain();
       this.masterGain.gain.value = this.muted ? 0 : 0.7;
       this.masterGain.connect(this.ctx.destination);
@@ -60,13 +59,14 @@ export class DinoAudio {
       this.bgmGain.connect(this.masterGain);
     }
     if (this.ctx.state === 'suspended') {
-      void this.ctx.resume();
+      void this.ctx.resume().catch(() => this.onStateChange());
     }
   }
 
   startMusic(): void {
+    if (this.bgmRunning || this.muted) return;
     this.unlock();
-    if (this.bgmRunning || !this.ctx) return;
+    if (!this.ctx || this.ctx.state !== 'running') return;
     this.bgmRunning = true;
     this.bgmStep = 0;
     // Playful pentatonic jungle marimba melody (C5 major pentatonic)
@@ -103,8 +103,7 @@ export class DinoAudio {
   }
 
   playEvent(event: GameEventType, victory = false): void {
-    this.unlock();
-    if (!this.ctx || !this.masterGain || this.muted) return;
+    if (!this.ctx || !this.masterGain || this.muted || this.ctx.state !== 'running') return;
     const now = this.ctx.currentTime;
 
     if (event === 'jump') {

@@ -1,5 +1,5 @@
 // Only strip trailing animation data from these self-contained GLB files.
-// Raka uses SkaterAnimator. The other four rigs are posed by scene.ts.
+// Raka uses SkaterAnimator. Pteranodon needs its authored Fly cycle.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -12,6 +12,8 @@ for (const name of ['kid-skater', 'pteranodon', 'brachiosaurus', 'stegosaurus', 
   const animationIds = new Set(
     doc.animations.flatMap((a) => a.samplers.flatMap((s) => [s.input, s.output])),
   );
+  const flight = name === 'pteranodon' ? doc.animations.find(a => a.name === 'Fly') : null;
+  if (name === 'pteranodon' && !flight) throw new Error('Missing Fly clip');
   const first = Math.min(...animationIds);
   const views = doc.bufferViews;
   const firstView = doc.accessors[first].bufferView;
@@ -38,20 +40,44 @@ for (const name of ['kid-skater', 'pteranodon', 'brachiosaurus', 'stegosaurus', 
   ) {
     throw new Error('Unexpected GLB layout: ' + file);
   }
-  delete doc.animations;
-  doc.accessors.length = first;
-  views.length = firstView;
-  doc.buffers[0].byteLength = end;
+  const source = input.subarray(jsonEnd + 8);
+  const chunks = [source.subarray(0, end)];
+  let byteLength = end;
+  const accessors = doc.accessors.slice(0, first);
+  doc.bufferViews = views.slice(0, firstView);
+  if (flight) {
+    // Copy just the Fly sampler data, preserving indices shared between tracks.
+    const remap = new Map();
+    for (const sampler of flight.samplers) {
+      for (const key of ['input', 'output']) {
+        const id = sampler[key];
+        if (!remap.has(id)) {
+          const accessor = doc.accessors[id];
+          const view = views[accessor.bufferView];
+          if (accessor.sparse || view.byteLength % 4) throw new Error('Unexpected Fly data');
+          remap.set(id, accessors.length);
+          accessors.push({ ...accessor, bufferView: doc.bufferViews.length });
+          doc.bufferViews.push({ ...view, byteOffset: byteLength });
+          chunks.push(source.subarray(view.byteOffset, view.byteOffset + view.byteLength));
+          byteLength += view.byteLength;
+        }
+        sampler[key] = remap.get(id);
+      }
+    }
+    doc.animations = [flight];
+  } else delete doc.animations;
+  doc.accessors = accessors;
+  doc.buffers[0].byteLength = byteLength;
 
   const json = Buffer.from(JSON.stringify(doc));
   const header = Buffer.from(input.subarray(0, 20));
   const length = (json.length + 3) & ~3;
-  header.writeUInt32LE(28 + length + end, 8);
+  header.writeUInt32LE(28 + length + byteLength, 8);
   header.writeUInt32LE(length, 12);
   const bin = Buffer.from(input.subarray(jsonEnd, jsonEnd + 8));
-  bin.writeUInt32LE(end, 0);
-  const data = input.subarray(jsonEnd + 8, jsonEnd + 8 + end);
-  if (data.length !== end) throw new Error('Incomplete GLB: ' + file);
+  bin.writeUInt32LE(byteLength, 0);
+  const data = Buffer.concat(chunks);
+  if (data.length !== byteLength) throw new Error('Incomplete GLB: ' + file);
   writeFileSync(
     file,
     Buffer.concat([header, json, Buffer.alloc(length - json.length, 32), bin, data]),

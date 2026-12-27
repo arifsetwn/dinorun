@@ -82,6 +82,8 @@ export class DinoScene {
   // Polyfork prehistoric obstacle & scenery templates
   private logTemplate: THREE.Object3D | null = null;
   private boulderTemplate: THREE.Object3D | null = null;
+  private flightClip?: THREE.AnimationClip;
+  private flights = new WeakMap<THREE.Group, { body: THREE.Object3D; mixer: THREE.AnimationMixer }>();
   private pteroTemplate: THREE.Object3D | null = null;
   private ginkgoTemplate: THREE.Object3D | null = null;
   private fernTemplate: THREE.Object3D | null = null;
@@ -280,10 +282,11 @@ export class DinoScene {
       this.boulderTemplate = boulder;
     });
 
-    loader.load('/models/pteranodon.glb', (gltf) => {
+    loader.load('/models/pteranodon.glb?flight=1', (gltf) => {
       const ptero = gltf.scene;
       ptero.scale.setScalar(1.1);
-      ptero.rotation.x = 0.65;
+      this.flightClip = gltf.animations.find(clip => clip.name === 'Fly');
+      if (!this.flightClip) return;
       ptero.traverse((child) => {
         if ((child as THREE.Mesh).isMesh) {
           child.frustumCulled = false;
@@ -535,10 +538,15 @@ export class DinoScene {
       g.add(this.boulderTemplate ? this.boulderTemplate.clone() : createBoulderModel());
     } else {
       g.add(makeShadow(1.15, 0.65));
-      if (this.pteroTemplate) {
+      if (this.pteroTemplate && this.flightClip) {
         const p = SkeletonUtils.clone(this.pteroTemplate);
-        p.name = 'pteroBody';
-        p.position.y = 2.0;
+        // The flight rig already lifts the hips ~1.4 units above its origin.
+        p.position.y = 0.42;
+        const mixer = new THREE.AnimationMixer(p);
+        const action = mixer.clipAction(this.flightClip);
+        action.time = Math.random() * this.flightClip.duration;
+        action.play();
+        this.flights.set(g, { body: p, mixer });
         g.add(p);
       } else {
         g.add(createPteroModel());
@@ -548,7 +556,12 @@ export class DinoScene {
   }
 
   private acquireObstacle(kind: 'log' | 'ptero' | 'boulder'): THREE.Group {
-    const pooled = this.obstaclePools[kind].pop();
+    let pooled = this.obstaclePools[kind].pop();
+    // Replace a temporary fallback once the rig has loaded.
+    if (kind === 'ptero' && pooled && this.flightClip && !this.flights.has(pooled)) {
+      this.scene.remove(pooled);
+      pooled = undefined;
+    }
     if (pooled) {
       pooled.visible = true;
       return pooled;
@@ -719,10 +732,12 @@ export class DinoScene {
       const mesh = entry.mesh;
       mesh.position.set(obs.lane * LANE_WIDTH, 0, obs.z);
       if (obs.kind === 'ptero') {
-        const body = mesh.getObjectByName('pteroBody');
-        if (body) {
-          body.position.y = 2.0 + Math.sin(this.time * 8 + obs.id) * 0.16;
-          body.rotation.z = Math.sin(this.time * 8 + obs.id) * 0.14;
+        const flight = this.flights.get(mesh);
+        if (flight) {
+          // Advance only active rigs. Vary wingbeats independently of game speed.
+          const phase = flight.mixer.time * 2.2 + obs.id;
+          flight.mixer.update(playing ? dt * (1.28 + 0.17 * Math.sin(phase)) : 0);
+          flight.body.rotation.z = this.reducedMotion ? 0 : 0.055 * Math.sin(phase);
         } else {
           const flap = Math.sin(this.time * 12 + obs.id) * 0.48;
           const lw = mesh.getObjectByName('leftWing');

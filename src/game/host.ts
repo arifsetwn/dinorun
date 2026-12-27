@@ -60,7 +60,7 @@ export function mountHost(root: HTMLElement, socket: Socket): void {
     scene.setReducedMotion(reducedMotion);
   }
   const story = new IntroStoryPlayer();
-  const audio = new DinoAudio();
+  const audio = new DinoAudio(applyAudioUI);
 
   function applyQuality(mode: QualityPreference) {
     qualityMode = mode;
@@ -87,12 +87,28 @@ export function mountHost(root: HTMLElement, socket: Socket): void {
   }
 
   function applyAudioUI() {
-    $('audioBtn').textContent = audio.isMuted ? 'Suara mati' : 'Suara aktif';
+    $('audioBtn').textContent = audio.isBlocked ? 'Aktifkan suara' : audio.isMuted ? 'Suara mati' : 'Suara aktif';
+    syncMusic();
+  }
+
+  function syncMusic() {
+    if (audio.isMuted || audio.isBlocked || document.hidden ||
+        engine.state.phase === 'paused' || engine.state.phase === 'finished') {
+      audio.stopMusic();
+    } else {
+      audio.startMusic();
+    }
   }
 
   applyQuality(qualityMode);
   applyMotionUI();
+  audio.unlock();
   applyAudioUI();
+  document.addEventListener('visibilitychange', syncMusic);
+  // A phone's Socket.IO event cannot grant playback permission on the TV.
+  window.addEventListener('click', (event) => {
+    if (event.target !== $('audioBtn') && audio.isBlocked) audio.unlock();
+  });
 
   function focusPrimaryForScreen() {
     if (story.isPlaying) {
@@ -124,12 +140,10 @@ export function mountHost(root: HTMLElement, socket: Socket): void {
 
   function beginRun(forceStory = false) {
     prepareScene();
-    audio.unlock();
     if (forceStory || !storyWatched) {
       storyWatched = true;
       story.play(() => {
         engine.startRun();
-        audio.startMusic();
         syncView();
         emitState(true);
       });
@@ -137,12 +151,16 @@ export function mountHost(root: HTMLElement, socket: Socket): void {
       return;
     }
     engine.startRun();
-    audio.startMusic();
     syncView();
     emitState(true);
   }
 
+  let musicPhase = engine.state.phase;
   const syncView = () => {
+    if (musicPhase !== engine.state.phase) {
+      musicPhase = engine.state.phase;
+      syncMusic();
+    }
     if (engine.state.phase === 'playing' || engine.state.phase === 'countdown') {
       requestFrame();
     }
@@ -179,7 +197,6 @@ export function mountHost(root: HTMLElement, socket: Socket): void {
       window.setTimeout(() => roar.classList.add('hidden'), 900);
     }
     if (ev === 'caught' || engine.state.phase === 'finished') {
-      audio.stopMusic();
       syncView();
       emitState(true);
     }
@@ -295,8 +312,8 @@ export function mountHost(root: HTMLElement, socket: Socket): void {
 
   // UI buttons
   $('audioBtn').onclick = () => {
-    audio.unlock();
-    audio.toggleMute();
+    if (!audio.isBlocked) audio.toggleMute();
+    if (!audio.isMuted) audio.unlock();
     applyAudioUI();
   };
   $('motionBtn').onclick = () => {
@@ -308,11 +325,9 @@ export function mountHost(root: HTMLElement, socket: Socket): void {
     syncView();
   };
   $('startTutorialBtn').onclick = () => {
-    audio.unlock();
     storyWatched = true;
     prepareScene();
     engine.startTutorial();
-    audio.startMusic();
     syncView();
     emitState(true);
   };
@@ -342,7 +357,6 @@ export function mountHost(root: HTMLElement, socket: Socket): void {
   };
   $('pauseBtn').onclick = () => {
     engine.pause();
-    audio.stopMusic();
     syncView();
     emitState(true);
     focusPrimaryForScreen();
@@ -366,7 +380,6 @@ export function mountHost(root: HTMLElement, socket: Socket): void {
     beginRun(false);
   };
   $('watchStoryBtn').onclick = () => {
-    audio.unlock();
     storyWatched = true;
     story.play(() => {
       syncView();
@@ -374,12 +387,10 @@ export function mountHost(root: HTMLElement, socket: Socket): void {
   };
   $('resumeBtn').onclick = () => {
     engine.resume();
-    audio.startMusic();
     syncView();
     emitState(true);
   };
   $('backLobbyBtn').onclick = () => {
-    audio.stopMusic();
     engine.returnToLobby();
     syncView();
     focusPrimaryForScreen();
@@ -388,12 +399,10 @@ export function mountHost(root: HTMLElement, socket: Socket): void {
   $('playAgainBtn').onclick = () => {
     prepareScene();
     engine.startRun();
-    audio.startMusic();
     syncView();
     emitState(true);
   };
   $('switchPlayerBtn').onclick = () => {
-    audio.stopMusic();
     // Rotate default icon for the next family member
     const icons = ['🛹', '🦖', '⭐', '🚀'];
     const nextIdx = (icons.indexOf(engine.state.playerIcon) + 1) % icons.length;
@@ -404,7 +413,6 @@ export function mountHost(root: HTMLElement, socket: Socket): void {
     emitState(true);
   };
   $('endSessionBtn').onclick = () => {
-    audio.stopMusic();
     socket.emit('room:end');
     connected = false;
     ready = false;
@@ -424,6 +432,9 @@ export function mountHost(root: HTMLElement, socket: Socket): void {
   // TV Remote (D-Pad / OK / Back) + Keyboard controls
   window.addEventListener('keydown', (e) => {
     if (e.repeat) return;
+    if (audio.isBlocked && !(isTvSelectKey(e) && document.activeElement === $('audioBtn'))) {
+      audio.unlock();
+    }
 
     const dirMap: Record<string, NavDirection> = {
       ArrowUp: 'up',
@@ -470,7 +481,6 @@ export function mountHost(root: HTMLElement, socket: Socket): void {
         e.preventDefault();
         if (engine.state.phase === 'paused') {
           engine.resume();
-          audio.startMusic();
           syncView();
           emitState(true);
         } else if (engine.state.phase === 'lobby') {
@@ -522,7 +532,6 @@ export function mountHost(root: HTMLElement, socket: Socket): void {
       e.preventDefault();
       if (engine.state.phase === 'playing') {
         engine.pause();
-        audio.stopMusic();
         syncView();
         emitState(true);
         focusPrimaryForScreen();

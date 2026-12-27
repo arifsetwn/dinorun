@@ -187,7 +187,7 @@
 .pad-btn.action {
   width: min(29vw, 260px);
   height: min(23vh, 110px);
-  font: 400 clamp(18px, 6vh, 38px) var(--font-display);
+  font: 400 clamp(16px, min(6vh, 4.7vw), 38px) var(--font-display);
   border-radius: 100px;
 }
 .jump {

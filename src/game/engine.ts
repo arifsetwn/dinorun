@@ -438,7 +438,7 @@ export class RunnerEngine {
 
     const reasonMap: Record<ObstacleKind, string> = {
       log: 'Tersandung batang kayu! Sentak HP ke atas untuk melompat.',
-      ptero: 'Terserempet Pterodactyl! Condongkan HP ke depan untuk meluncur.',
+      ptero: 'Terserempet Pterodactyl! Condongkan HP ke depan untuk menunduk.',
       boulder: 'Menabrak batu besar! Putar setir HP untuk pindah jalur.',
     };
 
@@ -526,7 +526,7 @@ export class RunnerEngine {
       return {
         id: 'wind-slider',
         title: 'Lincah Seperti Angin',
-        subtitle: 'Meluncur mulus di bawah sayap Pterodactyl!',
+        subtitle: 'Berhasil menunduk di bawah sayap Pterodactyl!',
       };
     }
     return {

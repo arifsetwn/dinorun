@@ -203,7 +203,7 @@ export function updateHostView(
     const map: Record<string, [string, string]> = {
       steer: ['Latihan 1/3', 'Putar setir HP ke Kiri / Kanan (atau tombol ← / →)!'],
       jump: ['Latihan 2/3', 'Sentak HP ke Atas untuk OLLIE / Lompat (atau ↑ / Spasi)!'],
-      slide: ['Latihan 3/3', 'Condongkan HP ke Depan untuk Meluncur (atau ↓)!'],
+      slide: ['Latihan 3/3', 'Condongkan HP ke Depan untuk Menunduk (atau ↓)!'],
       done: ['Selesai! 🎉', 'HEBAT! Semua gerakan dikuasai — bersiap lari!'],
     };
     const [badge, prompt] = map[state.tutorialStep!] ?? ['Latihan', ''];
