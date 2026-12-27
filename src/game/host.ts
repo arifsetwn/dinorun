@@ -1,17 +1,9 @@
 import QRCode from 'qrcode';
 import type { Socket } from 'socket.io-client';
 import { DinoAudio } from '../audio/audio';
-import {
-  type ControllerAction,
-  type GameMode,
-  type SteerPayload,
-} from '../shared';
+import { type ControllerAction, type GameMode, type SteerPayload } from '../shared';
 import { RunnerEngine } from './engine';
-import {
-  FrameRateGuard,
-  resolveInitialLite,
-  type QualityPreference,
-} from './quality';
+import { FrameRateGuard, resolveInitialLite, type QualityPreference } from './quality';
 import { DinoScene } from './scene';
 import { IntroStoryPlayer } from './story';
 import {
@@ -50,7 +42,23 @@ export function mountHost(root: HTMLElement, socket: Socket): void {
 
   liteActive = resolveInitialLite(qualityMode);
   const engine = new RunnerEngine('kids');
-  const scene = new DinoScene($('sceneMount'), liteActive);
+  let scene: DinoScene | undefined;
+  let invalidated = false;
+  let framePending = false;
+  let prev = 0;
+  function requestFrame() {
+    if (framePending) return;
+    framePending = true;
+    requestAnimationFrame(frame);
+  }
+  function prepareScene() {
+    if (scene) return;
+    scene = new DinoScene($('sceneMount'), liteActive, () => {
+      invalidated = true;
+      requestFrame();
+    });
+    scene.setReducedMotion(reducedMotion);
+  }
   const story = new IntroStoryPlayer();
   const audio = new DinoAudio();
 
@@ -60,7 +68,7 @@ export function mountHost(root: HTMLElement, socket: Socket): void {
       localStorage.setItem('dino-run-quality', mode);
     } catch {}
     liteActive = resolveInitialLite(mode);
-    scene.setLite(liteActive);
+    scene?.setLite(liteActive);
     fpsGuard.reset(performance.now());
     const label =
       mode === 'auto'
@@ -74,12 +82,12 @@ export function mountHost(root: HTMLElement, socket: Socket): void {
   }
 
   function applyMotionUI() {
-    scene.setReducedMotion(reducedMotion);
+    scene?.setReducedMotion(reducedMotion);
     $('motionBtn').textContent = reducedMotion ? 'Gerak: Tenang' : 'Gerak: Penuh';
   }
 
   function applyAudioUI() {
-    $('audioBtn').textContent = audio.isMuted ? '🔇 Hening' : '🔊 Suara';
+    $('audioBtn').textContent = audio.isMuted ? 'Suara mati' : 'Suara aktif';
   }
 
   applyQuality(qualityMode);
@@ -93,7 +101,11 @@ export function mountHost(root: HTMLElement, socket: Socket): void {
     }
     const phase = engine.state.phase;
     if (phase === 'lobby') {
-      const startBtn = connected && ready ? $('startReadyBtn') : $('startKeyboardBtn');
+      const startBtn = !$('guide').classList.contains('hidden')
+        ? $('practice')
+        : !$('prep').classList.contains('hidden')
+          ? $('startReadyBtn')
+          : $('startKeyboardBtn');
       focusElement(startBtn);
     } else if (phase === 'paused') {
       focusElement($('resumeBtn'));
@@ -102,7 +114,16 @@ export function mountHost(root: HTMLElement, socket: Socket): void {
     }
   }
 
+  function lobbyScreen(screen: 'home' | 'prep' | 'guide') {
+    if (screen === 'prep') prepareScene();
+    $('lobbyPanel').dataset.screen = screen;
+    $('prep').classList.toggle('hidden', screen !== 'prep');
+    $('guide').classList.toggle('hidden', screen !== 'guide');
+    focusPrimaryForScreen();
+  }
+
   function beginRun(forceStory = false) {
+    prepareScene();
     audio.unlock();
     if (forceStory || !storyWatched) {
       storyWatched = true;
@@ -121,16 +142,21 @@ export function mountHost(root: HTMLElement, socket: Socket): void {
     emitState(true);
   }
 
-  const syncView = () =>
+  const syncView = () => {
+    if (engine.state.phase === 'playing' || engine.state.phase === 'countdown') {
+      requestFrame();
+    }
     updateHostView(engine.state, {
       connected,
       ready,
       disconnectedGrace,
       latencyMs,
-      reducedMotion,
+      reducedMotion: reducedMotion || liteActive,
     });
+  };
 
   const emitState = (force = false) => {
+    if (!force && !connected) return;
     const now = performance.now();
     if (!force && now - lastStateSent < 80) return;
     lastStateSent = now;
@@ -139,7 +165,13 @@ export function mountHost(root: HTMLElement, socket: Socket): void {
 
   engine.onEvent = (ev) => {
     audio.playEvent(ev, engine.state.victory);
-    if (socket.connected) socket.emit('game:event', ev);
+    if (!reducedMotion && (ev === 'egg' || ev === 'golden_egg' || ev === 'powerup')) {
+      $('hudScore').animate?.(
+        [{ transform: 'scale(1.32)', color: '#fff' }, { transform: 'scale(1)' }],
+        { duration: 280 },
+      );
+    }
+    if (connected && socket.connected) socket.emit('game:event', ev);
     if (ev === 'roar' || ev === 'stumble') {
       const roar = $('roarCallout');
       roar.textContent = ev === 'roar' ? 'ROAR!' : 'AWAS!';
@@ -178,7 +210,7 @@ export function mountHost(root: HTMLElement, socket: Socket): void {
     const url = `${base}/controller?room=${code}`;
     const link = $<HTMLAnchorElement>('controllerUrl');
     link.href = url;
-    link.textContent = url.replace(/^https?:\/\//, '');
+    link.textContent = (base + '/controller').replace(/^https?:\/\//, '');
     const dataUrl = await QRCode.toDataURL(url, { width: 240, margin: 1 });
     $<HTMLImageElement>('qrImg').src = dataUrl;
   }
@@ -197,8 +229,10 @@ export function mountHost(root: HTMLElement, socket: Socket): void {
   socket.on(
     'player:connection',
     (info: { connected: boolean; ready: boolean; graceMs?: number }) => {
+      const justJoined = info.connected && !connected;
       connected = info.connected;
       ready = info.ready;
+      if (justJoined && engine.state.phase === 'lobby') lobbyScreen('prep');
       if (!info.connected && info.graceMs) {
         disconnectedGrace = true;
         if (engine.state.phase === 'playing' || engine.state.phase === 'countdown') {
@@ -219,6 +253,7 @@ export function mountHost(root: HTMLElement, socket: Socket): void {
     engine.resetSessionRecords();
     engine.returnToLobby();
     syncView();
+    lobbyScreen('home');
     createRoom();
   });
 
@@ -247,10 +282,12 @@ export function mountHost(root: HTMLElement, socket: Socket): void {
     else if (action === 'slide') engine.slide();
     else if (action === 'pause') engine.pause();
     else if (action === 'resume') engine.resume();
-    else if (action === 'restart') engine.startRun();
-    else if (action === 'switch_player') {
-      ready = false;
-      engine.returnToLobby();
+    else if (action === 'restart') {
+      $('playAgainBtn').click();
+      return;
+    } else if (action === 'switch_player') {
+      $('switchPlayerBtn').click();
+      return;
     }
     syncView();
     emitState(true);
@@ -273,6 +310,7 @@ export function mountHost(root: HTMLElement, socket: Socket): void {
   $('startTutorialBtn').onclick = () => {
     audio.unlock();
     storyWatched = true;
+    prepareScene();
     engine.startTutorial();
     audio.startMusic();
     syncView();
@@ -291,9 +329,39 @@ export function mountHost(root: HTMLElement, socket: Socket): void {
       }
     };
   });
-  $('startKeyboardBtn').onclick = () => {
-    beginRun(false);
+  $('startKeyboardBtn').onclick = () => lobbyScreen('prep');
+  $('helpBtn').onclick = () => lobbyScreen('guide');
+  $('closeGuide').onclick = $('cancelPrep').onclick = () => lobbyScreen('home');
+  $('practice').onclick = () => {
+    lobbyScreen('home');
+    $('startTutorialBtn').click();
   };
+  $('menuBtn').onclick = () => {
+    $('backLobbyBtn').click();
+    lobbyScreen('home');
+  };
+  $('pauseBtn').onclick = () => {
+    engine.pause();
+    audio.stopMusic();
+    syncView();
+    emitState(true);
+    focusPrimaryForScreen();
+  };
+  $('fullscreenBtn').onclick = async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch {
+      /* Some TV browsers restrict fullscreen. */
+    }
+  };
+  document.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((btn) => {
+    btn.onclick = () => {
+      engine.setMode(btn.dataset.mode === 'classic' ? 'classic' : 'kids');
+      syncView();
+      emitState(true);
+    };
+  });
   $('startReadyBtn').onclick = () => {
     beginRun(false);
   };
@@ -314,9 +382,11 @@ export function mountHost(root: HTMLElement, socket: Socket): void {
     audio.stopMusic();
     engine.returnToLobby();
     syncView();
+    focusPrimaryForScreen();
     emitState(true);
   };
   $('playAgainBtn').onclick = () => {
+    prepareScene();
     engine.startRun();
     audio.startMusic();
     syncView();
@@ -324,13 +394,13 @@ export function mountHost(root: HTMLElement, socket: Socket): void {
   };
   $('switchPlayerBtn').onclick = () => {
     audio.stopMusic();
-    ready = false;
     // Rotate default icon for the next family member
     const icons = ['🛹', '🦖', '⭐', '🚀'];
     const nextIdx = (icons.indexOf(engine.state.playerIcon) + 1) % icons.length;
     engine.setPlayerIcon(icons[nextIdx]);
     engine.returnToLobby();
     syncView();
+    lobbyScreen('prep');
     emitState(true);
   };
   $('endSessionBtn').onclick = () => {
@@ -342,6 +412,7 @@ export function mountHost(root: HTMLElement, socket: Socket): void {
     engine.resetSessionRecords();
     engine.returnToLobby();
     syncView();
+    lobbyScreen('home');
     createRoom();
   };
   $('liteBtn').onclick = () => {
@@ -402,18 +473,16 @@ export function mountHost(root: HTMLElement, socket: Socket): void {
           audio.startMusic();
           syncView();
           emitState(true);
+        } else if (engine.state.phase === 'lobby') {
+          lobbyScreen('home');
         } else if (engine.state.phase === 'finished') {
-          engine.returnToLobby();
-          syncView();
-          emitState(true);
-          focusPrimaryForScreen();
+          $('menuBtn').click();
         }
         return;
       }
       if (navDir) {
         e.preventDefault();
-        const scope =
-          engine.state.phase === 'paused' ? $('centerOverlay') : document;
+        const scope = engine.state.phase === 'paused' ? $('centerOverlay') : document;
         const btns = getVisibleButtons(scope);
         const next = findNextButton(document.activeElement as HTMLElement | null, btns, navDir);
         focusElement(next);
@@ -467,15 +536,28 @@ export function mountHost(root: HTMLElement, socket: Socket): void {
     const sent = performance.now();
     socket.emit('ping:check', sent, () => {
       latencyMs = Math.round(performance.now() - sent);
-      syncView();
+      if (engine.state.phase === 'lobby' && connected) syncView();
     });
   }, 2500);
 
   // Main animation loop
-  let prev = performance.now();
+
+  let lastHudAt = 0;
   function frame(now: number) {
-    const dt = Math.min(0.08, (now - prev) / 1000);
+    framePending = false;
+    const dt = prev ? Math.min(0.08, (now - prev) / 1000) : 0;
     prev = now;
+
+    const phase = engine.state.phase;
+    if (phase !== 'playing' && phase !== 'countdown') {
+      if (invalidated && scene && phase !== 'lobby') {
+        scene.update(engine, 0);
+        invalidated = false;
+      }
+      fpsGuard.reset();
+      prev = 0;
+      return;
+    }
 
     // Auto-downgrade to Lite if sustained FPS drops below 27 fps on low-spec TV
     if (
@@ -485,7 +567,7 @@ export function mountHost(root: HTMLElement, socket: Socket): void {
       )
     ) {
       liteActive = true;
-      scene.setLite(true);
+      scene?.setLite(true);
       $('liteBtn').textContent = 'Kualitas: Auto (Ringan)';
     }
 
@@ -494,35 +576,27 @@ export function mountHost(root: HTMLElement, socket: Socket): void {
 
     // Cap WebGL rendering to ~30 fps in Lite mode to keep low-RAM TVs cool & smooth
     const shouldRender =
-      !liteActive ||
-      engine.state.phase !== prevPhase ||
-      now - lastRenderAt >= 32;
-    if (shouldRender) {
+      !liteActive || engine.state.phase !== prevPhase || now - lastRenderAt >= 32;
+    if (shouldRender && scene) {
+      invalidated = false;
       const renderDt = lastRenderAt ? Math.min(0.08, (now - lastRenderAt) / 1000) : dt;
       lastRenderAt = now;
       scene.update(engine, renderDt);
     }
 
-    if (
-      engine.state.phase !== prevPhase ||
-      engine.state.phase === 'playing' ||
-      engine.state.phase === 'countdown'
-    ) {
-      const phaseChanged = engine.state.phase !== prevPhase;
-      if (phaseChanged && (engine.state.phase === 'paused' || engine.state.phase === 'finished')) {
-        audio.stopMusic();
-      }
+    const phaseChanged = engine.state.phase !== prevPhase;
+
+    // Keep controls and physics at native cadence. Update the TV overlay separately.
+    if (phaseChanged || now - lastHudAt >= (liteActive ? 80 : 32)) {
+      lastHudAt = now;
       syncView();
-      emitState(phaseChanged);
-      if (phaseChanged && (engine.state.phase === 'lobby' || engine.state.phase === 'paused' || engine.state.phase === 'finished')) {
-        focusPrimaryForScreen();
-      }
     }
-    requestAnimationFrame(frame);
+    if (phaseChanged) focusPrimaryForScreen();
+    emitState(phaseChanged);
+    requestFrame();
   }
 
   syncView();
   focusPrimaryForScreen();
   socket.connect();
-  requestAnimationFrame(frame);
 }

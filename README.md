@@ -4,14 +4,20 @@ Bantu **Raka** kabur naik skateboard menyusuri Hutan Purba dari kejaran **T-Rex*
 
 Dirancang khusus untuk anak usia 7 tahun & keluarga di ruang tamu, dengan mode **Ringan/Auto** agar tetap lancar di Smart TV RAM 2 GB.
 
+![Lobi Dino Run](docs/images/lobby.jpg)
+
+| Pilihan mode | Lintasan | Kontrol sentuh |
+| --- | --- | --- |
+| ![Santai dan Tantangan](docs/images/modes.jpg) | ![Lintasan 500 meter](docs/images/gameplay.jpg) | ![Kontroler HP](docs/images/controller.jpg) |
+
 ## Cara bermain dengan HP (Setir Lanskap)
 
 1. Buka halaman utama di laptop/TV.
 2. Pindai kode QR di layar dengan kamera HP (atau masukkan kode 6 digit).
 3. Putar HP mendatar (**lanskap**) dan pegang dengan dua tangan seperti setir.
-4. Pilih **Pakai Gerakan (Setir Gyro)** dan izinkan akses sensor (memerlukan **HTTPS**), lalu ketuk **Kalibrasi & Siap!**.
-   - Belum HTTPS atau ingin pakai tombol? Pilih **Pakai Sentuhan (Gamepad)** (jempol kiri `◀ / ▶`, jempol kanan `▲ Lompat / ▼ Meluncur`).
-5. Ketuk **Mulai Lari!** di HP (atau pilih **🎓 Latihan 3 Gerakan** dulu untuk pemanasan aman).
+4. Pilih **Setir Gerak** dan izinkan akses sensor (memerlukan **HTTPS**), lalu ketuk **Kalibrasi & Siap!**.
+   - Belum HTTPS atau ingin pakai tombol? Pilih **Tombol Sentuh** (jempol kiri `◀ / ▶`, jempol kanan `▲ Lompat / ▼ Meluncur`).
+5. Pilih **Santai** atau **Tantangan** di TV atau HP. Ketuk **Mulai Lari!** di HP (atau pilih **Latihan** dulu untuk pemanasan aman).
    - **Putar setir kiri / kanan**: pindah 3 jalur menghindari Batu Purba.
    - **Sentak HP ke atas / tarik atas**: *Ollie* melompati Batang Kayu.
    - **Condongkan bagian atas HP ke depan**: meluncur di bawah Pteranodon.
@@ -19,7 +25,7 @@ Dirancang khusus untuk anak usia 7 tahun & keluarga di ruang tamu, dengan mode *
 
 ## Cara bermain dengan Keyboard
 
-Klik **Coba pakai Keyboard** di halaman awal:
+Pilih **Main di TV**, lalu **Santai** (tiga nyawa) atau **Tantangan** (lebih cepat). Tekan **Mulai Lari**.
 - `←` / `→` atau `A` / `D` — pindah jalur
 - `↑` / `W` / `Spasi` — lompat (*ollie*)
 - `↓` / `S` — meluncur
@@ -29,7 +35,9 @@ Klik **Coba pakai Keyboard** di halaman awal:
 
 Tombol **Kualitas** di pojok kanan atas mendukung **Auto / Ringan / Penuh**:
 - **Auto** otomatis mengaktifkan mode **Ringan** pada Smart TV (Tizen, WebOS, Android TV, dll.), perangkat dengan RAM ≤ 2 GB, atau saat FPS turun di bawah 27 fps.
-- Mode **Ringan** menonaktifkan MSAA, men-skip unduhan ~6 MB model dekoratif lembah, mendaur ulang mesh rintangan (*object pooling*), menurunkan resolusi panorama 2D ke 1024px, dan membatasi render ke 30 fps.
+- Jika aktif sejak awal, mode **Ringan** menonaktifkan MSAA, melewati lima model dekoratif, dan membatasi lebar panorama hingga 1024 piksel. Game menggunakan kembali objek rintangan dan menargetkan 30 fps di mode ini. Resolusi internal 3D dibatasi hingga 1280 × 720, termasuk pada TV 4K. Teks dan kode QR tetap mengikuti resolusi layar.
+- Model 3D dimuat saat masuk persiapan atau latihan. Saat jeda dan di layar hasil, adegan hanya digambar ulang jika ukuran buffer berubah.
+- Jalankan `npm run build` agar animasi GLB yang tidak terpakai dibuang dari salinan di `dist/models`. Model asli di `public/models` tetap utuh.
 
 ## Menjalankan secara lokal
 

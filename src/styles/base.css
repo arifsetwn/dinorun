@@ -64,7 +64,10 @@ button {
   cursor: pointer;
   border: 3px solid var(--ink);
   border-radius: 14px;
-  transition: transform 0.1s ease, box-shadow 0.1s ease, outline-color 0.1s ease;
+  transition:
+    transform 0.1s ease,
+    box-shadow 0.1s ease,
+    outline-color 0.1s ease;
 }
 
 /* High-visibility 10-foot TV Remote focus ring */
@@ -72,7 +75,9 @@ button:focus-visible {
   outline: 5px solid #facc15;
   outline-offset: 4px;
   transform: scale(1.045);
-  box-shadow: 0 0 0 8px rgba(30, 42, 34, 0.55), 0 6px 0 var(--ink);
+  box-shadow:
+    0 0 0 8px rgba(30, 42, 34, 0.55),
+    0 6px 0 var(--ink);
   z-index: 5;
 }
 
@@ -125,4 +130,52 @@ button:active {
 .ghost-btn.danger {
   background: #fee2e2;
   color: #991b1b;
+}
+
+:root {
+  --ink: #092e2b;
+  --cream: #fff6dc;
+  --wood: #12483d;
+  --jungle: #126651;
+  --amber-bright: #ffd447;
+  --panel: #083b35f5;
+  --rim: 2px solid #ffdb78;
+}
+.primary-btn,
+.accent-btn,
+.ready-btn {
+  color: var(--ink);
+  text-shadow: none;
+  border-radius: 100px;
+  background: linear-gradient(#ffe974, #ffbd25);
+  box-shadow:
+    inset 0 3px #fff9,
+    0 4px #8e4618,
+    0 6px var(--ink);
+  font: 400 1.25rem var(--font-display);
+}
+.accent-btn,
+.ready-btn {
+  background: linear-gradient(#99ffe1, #40d7ac);
+  box-shadow:
+    inset 0 3px #fff9,
+    0 5px var(--ink);
+}
+.ghost-btn,
+.wood-btn {
+  border-radius: 100px;
+  background: var(--panel);
+  color: var(--cream);
+  border: 2px solid #fff7;
+  box-shadow: 0 3px #082b28;
+}
+button:focus-visible {
+  outline: 4px solid white;
+  outline-offset: 3px;
+}
+button:hover {
+  filter: brightness(1.12);
+}
+button:active {
+  transform: translateY(3px) scale(0.97);
 }

@@ -8,23 +8,21 @@ export function renderHostShell(root: HTMLElement): void {
       <div id="roarCallout" class="roar-callout hidden">ROAR!</div>
 
       <header class="host-topbar">
-        <div class="brand-pill">
-          <span class="brand-title">DINO RUN</span>
-          <span id="hostConnPill" class="conn-pill">Menunggu HP…</span>
-        </div>
+        <span id="hostConnPill" class="conn-pill"></span>
         <div id="hudStats" class="hud-stats hidden">
-          <div class="stat-chip"><span>Jarak</span><strong id="hudDistance">0 / 500 m</strong></div>
-          <div class="finish-progress" aria-label="Progres menuju garis finish">
-            <span class="fp-icon">🛹</span>
-            <div class="fp-track"><div id="hudProgressFill" class="fp-fill"></div></div>
-            <span class="fp-flag">🏁</span>
+          <div class="gauge lives"><span id="runMode"></span><div id="hudHearts"></div></div>
+          <div class="gauge progress"><strong id="hudDistance"></strong>
+            <div class="track"><div id="hudProgressFill"></div></div>
           </div>
-          <div class="stat-chip"><span>Telur</span><strong id="hudEggs">0</strong></div>
-          <div class="stat-chip"><span>Skor</span><strong id="hudScore">0</strong></div>
-          <div id="hudHearts" class="hearts-bar"></div>
-          <div id="hudPowerups" class="powerups-bar"></div>
+          <div class="gauge points"><i class="egg"></i><strong id="hudEggs"></strong>
+            <span>Skor</span><strong id="hudScore"></strong>
+          </div>
+          <div class="gauge threat">T-Rex<div class="track"><div id="dangerFill"></div></div></div>
+          <div id="hudPowerups"></div>
         </div>
         <div class="top-actions">
+          <button id="pauseBtn" class="ghost-btn hidden">Jeda</button>
+          <button id="fullscreenBtn" class="ghost-btn" aria-label="Layar penuh">⛶</button>
           <button id="audioBtn" class="ghost-btn" type="button">🔊 Suara</button>
           <button id="motionBtn" class="ghost-btn" type="button">Gerak: Penuh</button>
           <button id="liteBtn" class="ghost-btn" type="button">Kualitas: Auto</button>
@@ -45,20 +43,25 @@ export function renderHostShell(root: HTMLElement): void {
       </div>
 
       <section id="lobbyPanel" class="lobby-card">
-        <p class="eyebrow">Lari dari T-Rex! · Kontrol Setir HP</p>
-        <h1>Siap Meluncur Bersama Raka?</h1>
-        <p class="lead">Pindai QR di HP (pegang mendatar seperti setir), atau langsung main memakai Remote TV / Keyboard.</p>
-
+        <h1 class="logo">DINO <em>RUN</em><small>LARI DARI T-REX!</small></h1>
         <div class="pairing-box">
-          <img id="qrImg" class="qr-img" alt="Kode QR sambungkan HP" />
-          <div class="pairing-meta">
-            <span class="label">Kode Room</span>
-            <strong id="roomCode" class="room-code">------</strong>
-            <a id="controllerUrl" class="room-url" target="_blank" rel="noreferrer">Menyiapkan tautan…</a>
-            <p id="pairingStatus" class="pairing-status">Menunggu HP terhubung…</p>
-          </div>
+          <h2>Main dengan HP</h2>
+          <img id="qrImg" alt="Pindai untuk menyambungkan HP" />
+          <div id="pairingStatus">Pindai QR atau masukkan kode</div>
+          <strong id="roomCode" class="room-code">------</strong>
+          <a id="controllerUrl" target="_blank" rel="noreferrer">Menyiapkan tautan…</a>
         </div>
-
+        <div class="lobby-actions">
+          <button id="startKeyboardBtn" class="primary-btn">▶ Main di TV</button>
+          <button id="helpBtn" class="ghost-btn">Cara Main</button>
+          <button id="watchStoryBtn" class="ghost-btn">Cerita Raka</button>
+        </div>
+        <div id="prep" class="prep hidden">
+          <h2>Pilih petualangan</h2>
+          <div class="modes">
+            <button data-mode="kids">Santai<small>3 nyawa</small></button>
+            <button data-mode="classic">Tantangan<small>Lebih cepat</small></button>
+          </div>
         <div class="player-picker" role="group" aria-label="Pilih ikon pemain">
           <span>Pemain:</span>
           <div class="icon-group">
@@ -69,13 +72,19 @@ export function renderHostShell(root: HTMLElement): void {
           </div>
         </div>
 
-        <div class="lobby-actions">
-          <button id="startReadyBtn" class="accent-btn hidden" type="button">▶ Mulai Lari (HP Siap!)</button>
-          <button id="startKeyboardBtn" class="primary-btn" type="button">▶ Mulai Main di TV</button>
+          <div class="prep-actions">
+            <button id="cancelPrep" class="ghost-btn">Kembali</button>
+            <button id="startTutorialBtn" class="accent-btn">Latihan</button>
+            <button id="startReadyBtn" class="primary-btn">▶ Mulai Lari</button>
+          </div>
         </div>
-        <div class="lobby-secondary">
-          <button id="startTutorialBtn" class="ghost-btn" type="button">🎓 Latihan 3 Gerakan</button>
-          <button id="watchStoryBtn" class="ghost-btn" type="button">🎬 Cerita Raka</button>
+        <div id="guide" class="prep hidden">
+          <h2>Kejar garis finis 500 m!</h2>
+          <p>Hindari batu · ← → atau putar HP seperti setir</p>
+          <p>Lompati kayu · ↑ atau sentak HP ke atas</p>
+          <p>Lewati Pteranodon · ↓ atau condongkan HP ke depan</p>
+          <button id="closeGuide" class="ghost-btn">Kembali</button>
+          <button id="practice" class="primary-btn">Coba Latihan</button>
         </div>
       </section>
 
@@ -130,6 +139,7 @@ export function renderHostShell(root: HTMLElement): void {
 
         <div class="results-actions">
           <button id="playAgainBtn" class="primary-btn" type="button">Main Lagi</button>
+          <button id="menuBtn" class="ghost-btn">Menu Utama</button>
           <button id="switchPlayerBtn" class="accent-btn" type="button">Ganti Pemain</button>
         </div>
       </section>
@@ -137,13 +147,20 @@ export function renderHostShell(root: HTMLElement): void {
   `;
 }
 
-export function updateHostView(state: GameState, opts: {
-  connected: boolean;
-  ready: boolean;
-  disconnectedGrace: boolean;
-  latencyMs?: number;
-  reducedMotion?: boolean;
-}): void {
+function setLabel(element: HTMLElement, value: string) {
+  if (element.textContent !== value) element.textContent = value;
+}
+
+export function updateHostView(
+  state: GameState,
+  opts: {
+    connected: boolean;
+    ready: boolean;
+    disconnectedGrace: boolean;
+    latencyMs?: number;
+    reducedMotion?: boolean;
+  },
+): void {
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
   const isLobby = state.phase === 'lobby';
@@ -156,17 +173,33 @@ export function updateHostView(state: GameState, opts: {
   $('lobbyPanel').classList.toggle('hidden', !isLobby);
   $('hudStats').classList.toggle('hidden', !isRunning);
   $('resultsPanel').classList.toggle('hidden', !isFinished);
-  $('endSessionBtn').classList.toggle('hidden', !opts.connected && isLobby);
-  $('tvRemoteBar').classList.toggle('hidden', isRunning && state.phase === 'playing');
-  // Keep topbar uncluttered during active gameplay (settings accessible in Lobby & Pause)
+
+  const shell = $('sceneMount').parentElement!;
+  if (shell.dataset.phase !== state.phase) shell.dataset.phase = state.phase;
+  shell.classList.toggle('still', !!opts.reducedMotion);
+  $('hostConnPill').classList.toggle(
+    'hidden',
+    !isLobby || (!opts.connected && !opts.disconnectedGrace),
+  );
+  $('tvRemoteBar').classList.toggle('hidden', !isLobby);
+  $('pauseBtn').classList.toggle('hidden', state.phase !== 'playing');
+  $('fullscreenBtn').classList.toggle('hidden', !document.fullscreenEnabled);
   const showSettings = isLobby || state.phase === 'paused' || isFinished;
   $('motionBtn').classList.toggle('hidden', !showSettings);
   $('liteBtn').classList.toggle('hidden', !showSettings);
+  $('endSessionBtn').classList.toggle('hidden', !showSettings || !opts.connected);
+
+  if (isLobby) {
+    document
+      .querySelectorAll<HTMLButtonElement>('[data-mode]')
+      .forEach((btn) => btn.setAttribute('aria-pressed', String(btn.dataset.mode === state.mode)));
+  }
 
   // Tutorial banner
   const tutBanner = $('tutorialBanner');
   tutBanner.classList.toggle('hidden', !isTutorial);
-  if (isTutorial) {
+  if (isTutorial && tutBanner.dataset.step !== state.tutorialStep) {
+    tutBanner.dataset.step = state.tutorialStep!;
     const map: Record<string, [string, string]> = {
       steer: ['Latihan 1/3', 'Putar setir HP ke Kiri / Kanan (atau tombol ← / →)!'],
       jump: ['Latihan 2/3', 'Sentak HP ke Atas untuk OLLIE / Lompat (atau ↑ / Spasi)!'],
@@ -178,60 +211,62 @@ export function updateHostView(state: GameState, opts: {
     $('tutorialPrompt').textContent = prompt;
   }
 
-  // Player icon picker highlight
-  document.querySelectorAll<HTMLButtonElement>('.icon-btn').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.icon === state.playerIcon);
-  });
-
-  // Connection pill
-  const pill = $('hostConnPill');
-  if (opts.connected) {
-    const ping = opts.latencyMs != null ? ` · ${opts.latencyMs} ms` : '';
-    pill.textContent = opts.ready ? `HP Siap${ping}` : `HP Terhubung${ping}`;
-    pill.classList.add('ok');
-  } else if (opts.disconnectedGrace) {
-    pill.textContent = 'HP Terputus (tunggu 60 dtk)';
-    pill.classList.remove('ok');
-  } else {
-    pill.textContent = 'Menunggu HP…';
-    pill.classList.remove('ok');
+  if (isLobby) {
+    document.querySelectorAll<HTMLButtonElement>('.icon-btn').forEach((btn) => {
+      const selected = btn.dataset.icon === state.playerIcon;
+      btn.classList.toggle('active', selected);
+      btn.setAttribute('aria-pressed', String(selected));
+    });
+    const pill = $('hostConnPill');
+    const ping = opts.latencyMs != null ? ' · ' + opts.latencyMs + ' ms' : '';
+    pill.textContent = opts.connected
+      ? (opts.ready ? 'HP siap' : 'Siapkan kontrol di HP') + ping
+      : 'HP terputus · tunggu 60 detik';
+    pill.classList.toggle('ok', opts.connected);
+    $('pairingStatus').textContent = opts.connected
+      ? 'HP sudah terhubung'
+      : 'Pindai QR atau masukkan kode';
+    $('startReadyBtn').textContent =
+      opts.connected && !opts.ready ? '▶ Mulai di TV' : '▶ Mulai Lari';
   }
 
-  $('pairingStatus').textContent = opts.connected
-    ? opts.ready
-      ? 'Setir HP siap! Tekan Mulai Lari di HP atau TV.'
-      : 'HP terhubung — pilih Gerakan/Sentuhan & Kalibrasi di HP.'
-    : 'Pindai QR atau masukkan kode 6 digit di HP.';
-  $('startReadyBtn').classList.toggle('hidden', !(opts.connected && opts.ready && isLobby));
+  if (isRunning && state.phase !== 'paused') {
+    setLabel($('runMode'), state.mode === 'kids' ? 'Santai' : 'Tantangan');
+    $('dangerFill').style.width = Math.round(state.trexThreat * 100) + '%';
+    // HUD numbers & finish progress bar
+    setLabel($('hudDistance'), `${Math.floor(state.distance)} / ${state.targetDistance} m`);
+    const pct = Math.min(100, Math.max(0, (state.distance / state.targetDistance) * 100));
+    $('hudProgressFill').style.width = `${pct.toFixed(1)}%`;
+    setLabel($('hudEggs'), `${state.eggs + state.goldenEggs}`);
+    setLabel($('hudScore'), `${state.score}`);
 
-  // HUD numbers & finish progress bar
-  $('hudDistance').textContent = `${Math.floor(state.distance)} / ${state.targetDistance} m`;
-  const pct = Math.min(100, Math.max(0, (state.distance / state.targetDistance) * 100));
-  $('hudProgressFill').style.width = `${pct.toFixed(1)}%`;
-  $('hudEggs').textContent = `${state.eggs + state.goldenEggs}`;
-  $('hudScore').textContent = `${state.score}`;
+    // Hearts
+    const heartsEl = $('hudHearts');
+    const heartKey =
+      state.mode === 'kids' ? String(state.hearts) : state.trexThreat > 0.6 ? 'near' : 'far';
+    if (heartsEl.dataset.status !== heartKey) {
+      heartsEl.dataset.status = heartKey;
+      if (state.mode === 'kids') {
+        heartsEl.innerHTML = Array.from(
+          { length: state.maxHearts },
+          (_, i) => `<span class="heart ${i < state.hearts ? 'full' : 'empty'}">❤</span>`,
+        ).join('');
+      } else {
+        heartsEl.innerHTML =
+          state.trexThreat > 0.6
+            ? '<span class="trex-warn">Awas!</span>'
+            : '<span class="trex-ok">Aman</span>';
+      }
+    }
 
-  // Hearts
-  const heartsEl = $('hudHearts');
-  if (state.mode === 'kids') {
-    heartsEl.innerHTML = Array.from({ length: state.maxHearts }, (_, i) =>
-      `<span class="heart ${i < state.hearts ? 'full' : 'empty'}">❤</span>`,
-    ).join('');
-  } else {
-    heartsEl.innerHTML =
-      state.trexThreat > 0.6
-        ? '<span class="trex-warn">🦖 T-Rex Dekat!</span>'
-        : '<span class="trex-ok">🦖 Aman</span>';
+    // Power-ups
+    const pu: string[] = [];
+    if (state.shieldActive) pu.push('<span class="pu-chip shield">Perisai</span>');
+    if (state.magnetRemaining > 0) {
+      pu.push(`<span class="pu-chip magnet">${Math.ceil(state.magnetRemaining)}d</span>`);
+    }
+    if ($('hudPowerups').innerHTML !== pu.join('')) $('hudPowerups').innerHTML = pu.join('');
   }
-
-  // Power-ups
-  const pu: string[] = [];
-  if (state.shieldActive) pu.push('<span class="pu-chip shield">🛡 Perisai</span>');
-  if (state.magnetRemaining > 0) {
-    pu.push(`<span class="pu-chip magnet">🧲 ${Math.ceil(state.magnetRemaining)}d</span>`);
-  }
-  $('hudPowerups').innerHTML = pu.join('');
-
   // Speed lines intensity (disabled when Reduced Motion is active)
   const speedRatio = Math.max(0, (state.speed - 16) / 18);
   $('speedLines').style.opacity =
@@ -243,12 +278,12 @@ export function updateHostView(state: GameState, opts: {
   const overlay = $('centerOverlay');
   if (state.phase === 'countdown') {
     overlay.classList.remove('hidden');
-    $('overlayBig').textContent = String(state.countdown || 1);
-    $('overlayText').textContent = 'Pegang HP seperti setir — siap berlari!';
+    setLabel($('overlayBig'), String(state.countdown || 1));
+    setLabel($('overlayText'), 'Siap meluncur?');
     $('overlayActions').classList.add('hidden');
   } else if (state.phase === 'paused') {
     overlay.classList.remove('hidden');
-    $('overlayBig').textContent = opts.disconnectedGrace ? 'HP Terputus' : 'Jeda';
+    setLabel($('overlayBig'), opts.disconnectedGrace ? 'HP Terputus' : 'Jeda');
     $('overlayText').textContent = opts.disconnectedGrace
       ? 'Sambungkan kembali HP dalam 60 detik untuk melanjutkan.'
       : 'Permainan dijeda. Tekan Lanjutkan untuk berlari lagi.';
@@ -259,12 +294,11 @@ export function updateHostView(state: GameState, opts: {
 
   // Results screen
   if (isFinished) {
-    $('resultsEyebrow').textContent = state.victory
-      ? '🎉 BERHASIL FINISH!'
-      : 'Lari Selesai!';
+    $('resultsPanel').classList.toggle('won', state.victory);
+    $('resultsEyebrow').textContent = state.victory ? 'BERHASIL FINIS!' : 'Lari Selesai!';
     $('badgeTitle').textContent = state.badge?.title ?? 'Petualang Cilik';
     $('badgeSubtitle').textContent = state.badge?.subtitle ?? '';
-    $('stumbleTip').textContent = state.stumbleReason ?? '';
+    $('stumbleTip').textContent = state.victory ? '' : (state.stumbleReason ?? '');
     $('resDistance').textContent = `${Math.floor(state.distance)} / ${state.targetDistance} m`;
     $('resEggs').textContent = `${state.eggs + state.goldenEggs}`;
     $('resScore').textContent = `${state.score}`;

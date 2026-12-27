@@ -1,3 +1,6 @@
+import { litePixelRatio } from './quality';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { terrainTile } from './terrain';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
@@ -29,7 +32,33 @@ function makeShadow(radiusX: number, radiusZ: number): THREE.Mesh {
   return mesh;
 }
 
+// Static, single-material GLBs can share one draw call per prop. Bake node
+// transforms once before cloning. Leave animated or multi-material assets intact.
+function batchStaticModel(root: THREE.Group): THREE.Object3D {
+  const parts: THREE.Mesh[] = [];
+  root.updateMatrixWorld(true);
+  root.traverse((node) => {
+    if (node instanceof THREE.Mesh) parts.push(node);
+  });
+  if (
+    parts.length < 2 ||
+    parts.some(
+      (m) =>
+        m instanceof THREE.SkinnedMesh ||
+        Array.isArray(m.material) ||
+        m.material !== parts[0].material ||
+        m.morphTargetInfluences,
+    )
+  )
+    return root;
+  const geometries = parts.map((m) => m.geometry.clone().applyMatrix4(m.matrixWorld));
+  const merged = mergeGeometries(geometries);
+  return merged ? new THREE.Mesh(merged, parts[0].material) : root;
+}
+
 export class DinoScene {
+  private cameraTarget = new THREE.Vector3();
+  private activeIds = new Set<number>();
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(54, 16 / 9, 0.1, 240);
   private renderer: THREE.WebGLRenderer;
@@ -65,9 +94,16 @@ export class DinoScene {
   private finishGate = new THREE.Group();
 
   private props: THREE.Group[] = [];
-  private stripeMeshes: THREE.Mesh[] = [];
-  private obstacleMeshes = new Map<number, { kind: 'log' | 'ptero' | 'boulder'; mesh: THREE.Group }>();
-  private pickupMeshes = new Map<number, { kind: 'egg' | 'golden_egg' | 'shield' | 'magnet'; mesh: THREE.Group }>();
+  private meadow = terrainTile(false, 180);
+  private trail = terrainTile(true, LANE_WIDTH * 3 + 1.2);
+  private obstacleMeshes = new Map<
+    number,
+    { kind: 'log' | 'ptero' | 'boulder'; mesh: THREE.Group }
+  >();
+  private pickupMeshes = new Map<
+    number,
+    { kind: 'egg' | 'golden_egg' | 'shield' | 'magnet'; mesh: THREE.Group }
+  >();
   private obstaclePools: Record<'log' | 'ptero' | 'boulder', THREE.Group[]> = {
     log: [],
     ptero: [],
@@ -89,7 +125,11 @@ export class DinoScene {
   private container: HTMLElement;
   private resizeObserver: ResizeObserver;
 
-  constructor(container: HTMLElement, initialLite = false) {
+  constructor(
+    container: HTMLElement,
+    initialLite = false,
+    private onResize = () => {},
+  ) {
     this.container = container;
     this.lite = initialLite;
     this.scene.background = this.currentSky;
@@ -101,14 +141,14 @@ export class DinoScene {
       antialias: !initialLite,
       powerPreference: initialLite ? 'low-power' : 'high-performance',
     });
-    this.applyPixelRatio();
+
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.NoToneMapping;
     container.appendChild(this.renderer.domElement);
 
-    const hemi = new THREE.HemisphereLight(0xfffdf2, 0x3b7a57, 1.35);
+    const hemi = new THREE.HemisphereLight(0xfffdf2, 0x92bfa4, 1.6);
     this.scene.add(hemi);
-    const sun = new THREE.DirectionalLight(0xfff7df, 1.45);
+    const sun = new THREE.DirectionalLight(0xfff7df, 1.7);
     sun.position.set(16, 28, 18);
     this.scene.add(sun);
 
@@ -166,7 +206,7 @@ export class DinoScene {
       const h = Math.max(1, container.clientHeight);
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
-      this.renderer.setSize(w, h, false);
+      this.resizeBuffer(w, h);
     };
     resize();
     this.resizeObserver = new ResizeObserver(resize);
@@ -179,13 +219,12 @@ export class DinoScene {
     this.setLite(initialLite);
   }
 
-  private applyPixelRatio(): void {
-    if (this.lite) {
-      // Cap backbuffer on large 1080p/4K Smart TVs to save GPU framebuffer RAM
-      const w = this.container.clientWidth || window.innerWidth || 1280;
-      this.renderer.setPixelRatio(w >= 1600 ? 0.75 : 1);
-    } else {
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+  private resizeBuffer(w = this.container.clientWidth, h = this.container.clientHeight): void {
+    const ratio = this.lite ? litePixelRatio(w, h) : Math.min(window.devicePixelRatio || 1, 1.75);
+    const canvas = this.renderer.domElement;
+    if (canvas.width !== Math.floor(w * ratio) || canvas.height !== Math.floor(h * ratio)) {
+      this.renderer.setDrawingBufferSize(w, h, ratio);
+      this.onResize();
     }
   }
 
@@ -236,7 +275,7 @@ export class DinoScene {
     });
 
     loader.load('/models/boulder.glb', (gltf) => {
-      const boulder = gltf.scene;
+      const boulder = batchStaticModel(gltf.scene);
       boulder.scale.set(1.05, 1.55, 1.1);
       this.boulderTemplate = boulder;
     });
@@ -254,18 +293,18 @@ export class DinoScene {
     });
 
     loader.load('/models/ginkgo-tree.glb', (gltf) => {
-      this.ginkgoTemplate = gltf.scene;
+      this.ginkgoTemplate = batchStaticModel(gltf.scene);
       this.upgradeSceneryProps();
     });
 
     loader.load('/models/fern-clump.glb', (gltf) => {
-      this.fernTemplate = gltf.scene;
+      this.fernTemplate = batchStaticModel(gltf.scene);
       this.upgradeSceneryProps();
     });
   }
 
   /**
-   * Skipped completely in Lite mode (~6 MB less GLB download & GPU/JS heap on 2 GB RAM TVs).
+   * Skip all five decorative GLBs when starting in Lite mode.
    * Loaded on demand if the user switches from Lite to Full.
    */
   private loadDecorativeModels(): void {
@@ -274,12 +313,12 @@ export class DinoScene {
     const loader = new GLTFLoader();
 
     loader.load('/models/mushrooms.glb', (gltf) => {
-      this.mushroomTemplate = gltf.scene;
+      this.mushroomTemplate = batchStaticModel(gltf.scene);
       this.upgradeSceneryProps();
     });
 
     loader.load('/models/dino-nest.glb', (gltf) => {
-      this.nestTemplate = gltf.scene;
+      this.nestTemplate = batchStaticModel(gltf.scene);
       this.upgradeSceneryProps();
     });
 
@@ -308,6 +347,7 @@ export class DinoScene {
     for (let i = 0; i < this.props.length; i++) {
       const holder = this.props[i];
       holder.clear();
+      if (this.lite && !holder.visible) continue;
       const mod = i % 5;
       if (mod === 0 || mod === 3) {
         const tree = this.ginkgoTemplate.clone();
@@ -334,6 +374,7 @@ export class DinoScene {
       }
     }
 
+    if (this.lite) return;
     // Outer forest layer (fills the left & right valley fields; auto-hidden in Lite mode)
     for (let i = 0; i < this.outerProps.length; i++) {
       const holder = this.outerProps[i];
@@ -363,13 +404,18 @@ export class DinoScene {
   }
 
   setLite(lite: boolean): void {
+    const changed = lite !== this.lite;
     this.lite = lite;
-    this.applyPixelRatio();
+    this.resizeBuffer();
     if (!lite) this.loadDecorativeModels();
     for (let i = 0; i < this.props.length; i++) {
-      this.props[i].visible = !lite || i % 2 === 0;
+      this.props[i].visible = !lite || i % 4 < 2;
     }
     for (const p of this.outerProps) p.visible = !lite;
+    if (changed) {
+      if (lite) for (const prop of this.outerProps) prop.clear();
+      this.upgradeSceneryProps();
+    }
     this.brachioGroup.visible = !lite;
     for (const d of this.valleyDinos) d.visible = !lite;
   }
@@ -381,7 +427,7 @@ export class DinoScene {
   private buildWorld(): void {
     const ground = new THREE.Mesh(
       new THREE.PlaneGeometry(180, 240),
-      toonMat(0x45a05f),
+      toonMat(0xffffff, { map: this.meadow }),
     );
     ground.rotation.x = -Math.PI / 2;
     ground.position.set(0, -0.04, -75);
@@ -390,7 +436,7 @@ export class DinoScene {
     const trackWidth = LANE_WIDTH * 3 + 1.2;
     const track = new THREE.Mesh(
       new THREE.PlaneGeometry(trackWidth, 240),
-      toonMat(0xe7bf85),
+      toonMat(0xffffff, { map: this.trail }),
     );
     track.rotation.x = -Math.PI / 2;
     track.position.set(0, 0, -75);
@@ -401,17 +447,6 @@ export class DinoScene {
       const rim = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.24, 240), rimMat);
       rim.position.set(side * (trackWidth / 2 + 0.25), 0.1, -75);
       this.scene.add(rim);
-    }
-
-    const dashMat = new THREE.MeshBasicMaterial({ color: 0xc99658 });
-    for (let z = 12; z > -110; z -= 6.5) {
-      for (const x of [-LANE_WIDTH / 2, LANE_WIDTH / 2]) {
-        const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 2.2), dashMat);
-        dash.rotation.x = -Math.PI / 2;
-        dash.position.set(x, 0.02, z);
-        this.scene.add(dash);
-        this.stripeMeshes.push(dash);
-      }
     }
 
     // Curved 2D anime Prehistoric Valley Panorama (1 draw call — downscaled in Lite mode!)
@@ -453,10 +488,7 @@ export class DinoScene {
     const goldMat = toonMat(0xffd60a);
 
     for (const side of [-1, 1]) {
-      const pillar = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.32, 0.42, 5.4, 8),
-        pillarMat,
-      );
+      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 5.4, 8), pillarMat);
       pillar.position.set(side * (trackWidth / 2), 2.7, 0);
       const cap = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 8), goldMat);
       cap.position.set(side * (trackWidth / 2), 5.5, 0);
@@ -545,10 +577,7 @@ export class DinoScene {
     return g;
   }
 
-  private releasePickup(
-    kind: 'egg' | 'golden_egg' | 'shield' | 'magnet',
-    mesh: THREE.Group,
-  ): void {
+  private releasePickup(kind: 'egg' | 'golden_egg' | 'shield' | 'magnet', mesh: THREE.Group): void {
     mesh.visible = false;
     this.pickupPools[kind].push(mesh);
   }
@@ -570,10 +599,8 @@ export class DinoScene {
     this.fog.color.copy(this.currentSky);
 
     const dz = scrollSpeed * dt;
-    for (const dash of this.stripeMeshes) {
-      dash.position.z += dz;
-      if (dash.position.z > 14) dash.position.z -= 123.5;
-    }
+    this.trail.offset.y = (this.trail.offset.y + dz / 13) % 1;
+    this.meadow.offset.y = this.trail.offset.y;
     for (const prop of this.props) {
       prop.position.z += dz;
       if (prop.position.z > 14) prop.position.z -= 128.8;
@@ -595,14 +622,12 @@ export class DinoScene {
     // Smooth procedural skeletal skateboard animation for Raka!
     const sliding = engine.slideTimer > 0;
     const targetYaw = isLobby ? 0.25 : Math.PI;
-    this.playerRoot.rotation.y +=
-      (targetYaw - this.playerRoot.rotation.y) * Math.min(1, dt * 8);
+    this.playerRoot.rotation.y += (targetYaw - this.playerRoot.rotation.y) * Math.min(1, dt * 8);
 
     // Face forward toward the camera in Lobby; turn sideways into authentic skate stance during play
     if (this.kidObj) {
       const targetKidYaw = isLobby ? 0 : Math.PI / 2 - 0.1;
-      this.kidObj.rotation.y +=
-        (targetKidYaw - this.kidObj.rotation.y) * Math.min(1, dt * 10);
+      this.kidObj.rotation.y += (targetKidYaw - this.kidObj.rotation.y) * Math.min(1, dt * 10);
     }
     if (this.skateboardObj) {
       const targetBoardYaw = isLobby ? 0.42 : 0;
@@ -611,9 +636,7 @@ export class DinoScene {
     }
 
     const skateBob =
-      playing && engine.playerY <= 0.08 && !sliding
-        ? Math.sin(this.time * 10) * 0.025
-        : 0;
+      playing && engine.playerY <= 0.08 && !sliding ? Math.sin(this.time * 10) * 0.025 : 0;
     this.playerRoot.position.set(engine.playerX, engine.playerY + skateBob, 0);
     this.playerShadow.position.set(engine.playerX, 0.03, 0);
     this.playerShadow.scale.setScalar(Math.max(0.45, 1 - engine.playerY * 0.18));
@@ -634,8 +657,7 @@ export class DinoScene {
       this.skateboardObj,
     );
 
-    this.playerRoot.visible =
-      engine.invulnTimer <= 0 || Math.floor(this.time * 16) % 2 === 0;
+    this.playerRoot.visible = engine.invulnTimer <= 0 || Math.floor(this.time * 16) % 2 === 0;
     this.shieldBubble.visible = engine.state.shieldActive;
     if (engine.state.shieldActive) {
       this.shieldBubble.rotation.y += dt * 1.8;
@@ -645,23 +667,14 @@ export class DinoScene {
     const threat = engine.state.trexThreat;
     this.playTrexClip(playing ? 'Run' : 'Idle');
 
-    const targetTrexX = isLobby
-      ? -3.8
-      : engine.playerX - (5.6 - threat * 2.1);
+    const targetTrexX = isLobby ? -3.8 : engine.playerX - (5.6 - threat * 2.1);
     const targetTrexZ = isLobby ? -2.8 : 1.5 + (1 - threat) * 1.9;
-    this.trexRoot.position.x +=
-      (targetTrexX - this.trexRoot.position.x) * Math.min(1, dt * 6);
-    this.trexRoot.position.z +=
-      (targetTrexZ - this.trexRoot.position.z) * Math.min(1, dt * 6);
+    this.trexRoot.position.x += (targetTrexX - this.trexRoot.position.x) * Math.min(1, dt * 6);
+    this.trexRoot.position.z += (targetTrexZ - this.trexRoot.position.z) * Math.min(1, dt * 6);
 
     const targetTrexYaw = isLobby ? 0.55 : Math.PI - 0.22;
-    this.trexRoot.rotation.y +=
-      (targetTrexYaw - this.trexRoot.rotation.y) * Math.min(1, dt * 6);
-    this.trexShadow.position.set(
-      this.trexRoot.position.x,
-      0.03,
-      this.trexRoot.position.z,
-    );
+    this.trexRoot.rotation.y += (targetTrexYaw - this.trexRoot.rotation.y) * Math.min(1, dt * 6);
+    this.trexShadow.position.set(this.trexRoot.position.x, 0.03, this.trexRoot.position.z);
 
     if (this.trexObj) {
       const jaw = this.trexObj.getObjectByName('Jaw');
@@ -672,7 +685,7 @@ export class DinoScene {
 
     // Camera framing
     if (isLobby) {
-      this.camera.position.lerp(new THREE.Vector3(2.1, 2.3, 5.8), Math.min(1, dt * 4));
+      this.camera.position.lerp(this.cameraTarget.set(2.1, 2.3, 5.8), Math.min(1, dt * 4));
       this.camera.lookAt(1.1, 1.2, -1.2);
     } else {
       const shake =
@@ -680,7 +693,7 @@ export class DinoScene {
           ? Math.sin(this.time * 55) * 0.14 * engine.roarTimer
           : 0;
       this.camera.position.lerp(
-        new THREE.Vector3(engine.playerX * 0.42 + shake, 4.35 + shake * 0.4, 7.9),
+        this.cameraTarget.set(engine.playerX * 0.42 + shake, 3.85 + shake * 0.4, 7.2),
         Math.min(1, dt * 8),
       );
       this.camera.lookAt(engine.playerX * 0.35, 1.45, -18);
@@ -694,10 +707,10 @@ export class DinoScene {
       this.finishGate.position.set(0, 0, gateZ);
     }
 
-    // Sync obstacles using recycled object pools (zero GC spikes on low-RAM TVs)
-    const activeObstacleIds = new Set<number>();
+    const activeIds = this.activeIds;
+    activeIds.clear();
     for (const obs of engine.obstacles) {
-      activeObstacleIds.add(obs.id);
+      activeIds.add(obs.id);
       let entry = this.obstacleMeshes.get(obs.id);
       if (!entry) {
         entry = { kind: obs.kind, mesh: this.acquireObstacle(obs.kind) };
@@ -720,16 +733,16 @@ export class DinoScene {
       }
     }
     for (const [id, entry] of this.obstacleMeshes) {
-      if (!activeObstacleIds.has(id)) {
+      if (!activeIds.has(id)) {
         this.releaseObstacle(entry.kind, entry.mesh);
         this.obstacleMeshes.delete(id);
       }
     }
 
     // Sync pickups using recycled object pools
-    const activePickupIds = new Set<number>();
+    activeIds.clear();
     for (const p of engine.pickups) {
-      activePickupIds.add(p.id);
+      activeIds.add(p.id);
       let entry = this.pickupMeshes.get(p.id);
       if (!entry) {
         entry = { kind: p.kind, mesh: this.acquirePickup(p.kind) };
@@ -739,7 +752,7 @@ export class DinoScene {
       entry.mesh.rotation.y = this.time * 2.4 + p.id;
     }
     for (const [id, entry] of this.pickupMeshes) {
-      if (!activePickupIds.has(id)) {
+      if (!activeIds.has(id)) {
         this.releasePickup(entry.kind, entry.mesh);
         this.pickupMeshes.delete(id);
       }

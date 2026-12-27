@@ -24,7 +24,7 @@ export function createRemoteState(): RemoteControllerState {
     tilt: 0,
     game: initialState('kids'),
     statusText: 'Masukkan kode 6 digit dari layar TV.',
-    sensorText: 'Pilih Gerakan (Setir) atau Sentuhan (Gamepad).',
+    sensorText: 'Pilih Setir Gerak atau Tombol Sentuh.',
   };
 }
 
@@ -60,11 +60,11 @@ export function renderControllerShell(root: HTMLElement): void {
 
       <section id="setupCard" class="ctrl-modal hidden">
         <p class="eyebrow">Terhubung ke TV!</p>
-        <h2>Pilih Cara Mengendalikan Skateboard</h2>
-        <p class="ctrl-note">Pegang HP mendatar dengan dua tangan seperti setir. Tips: nyalakan <strong>Kunci Rotasi</strong> HP di posisi mendatar agar layar tidak ikut berputar.</p>
+        <h2>Pilih kontrol Raka</h2>
+        <p class="ctrl-note">Pegang HP mendatar dengan dua tangan.</p>
         <div class="setup-buttons">
-          <button id="useMotionBtn" class="primary-btn" type="button">Pakai Gerakan (Setir Gyro)</button>
-          <button id="useTouchBtn" class="accent-btn" type="button">Pakai Sentuhan (Gamepad)</button>
+          <button id="useMotionBtn" class="primary-btn" type="button">Setir Gerak</button>
+          <button id="useTouchBtn" class="accent-btn" type="button">Tombol Sentuh</button>
         </div>
         <button id="calibrateReadyBtn" class="ready-btn hidden" type="button">Kalibrasi & Siap!</button>
         <p id="sensorStatus" class="ctrl-note"></p>
@@ -72,7 +72,7 @@ export function renderControllerShell(root: HTMLElement): void {
 
       <main id="gamepadStage" class="gamepad-stage hidden">
         <header class="ctrl-topbar">
-          <button id="ctrlPauseBtn" class="wood-btn" type="button" aria-label="Jeda">⏸</button>
+          <button id="ctrlPauseBtn" class="wood-btn" type="button" aria-label="Jeda">Jeda</button>
           <div class="ctrl-status-pill">
             <span id="ctrlDot" class="conn-dot"></span>
             <span id="ctrlPhaseLabel">Siap</span>
@@ -93,18 +93,19 @@ export function renderControllerShell(root: HTMLElement): void {
               <span id="arcRight" class="arc-dot"></span>
             </div>
             <div id="steerWheel" class="steer-wheel">
-              <div class="bimo-emblem" aria-hidden="true">🛹</div>
+              <div class="bimo-emblem" aria-hidden="true">DR</div>
             </div>
-            <p id="ctrlMiniScore" class="ctrl-mini-score">0 m · 🥚 0</p>
+            <p id="ctrlMiniScore" class="ctrl-mini-score">0 m · Telur 0</p>
           </div>
 
           <div class="thumb-zone right-zone">
-            <button id="btnJump" class="pad-btn action jump" type="button" aria-label="Lompat">▲</button>
-            <button id="btnSlide" class="pad-btn action slide" type="button" aria-label="Meluncur">▼</button>
+            <button id="btnJump" class="pad-btn action jump" type="button" aria-label="Lompat">↑ Lompat</button>
+            <button id="btnSlide" class="pad-btn action slide" type="button" aria-label="Meluncur">↓ Luncur</button>
           </div>
         </div>
 
         <footer class="ctrl-bottombar">
+          <button id="difficulty" class="wood-btn hidden">Santai</button>
           <button id="ctrlPrimaryAction" class="primary-btn wide hidden" type="button">Mulai Lari!</button>
           <button id="ctrlSwitchPlayerBtn" class="wood-btn wide hidden" type="button">Ganti Pemain</button>
           <button id="ctrlRecenterBtn" class="recenter-btn hidden" type="button">Tahan: Luruskan Setir</button>
@@ -148,6 +149,11 @@ export function refreshControllerView(state: RemoteControllerState): void {
   // Status & HUD
   $('ctrlDot').classList.toggle('ok', state.joined);
   const phase = state.game.phase;
+  $('gamepadStage').dataset.control = state.mode;
+  $('difficulty').classList.toggle('hidden', phase !== 'lobby');
+  $('difficulty').textContent = state.game.mode === 'kids' ? 'Santai ⇄' : 'Tantangan ⇄';
+  $('ctrlPauseBtn').classList.toggle('hidden', phase !== 'playing' && phase !== 'paused');
+  $('ctrlPauseBtn').textContent = phase === 'paused' ? 'Lanjut' : 'Jeda';
   const phaseLabels: Record<string, string> = {
     lobby: state.mode === 'motion' ? 'Setir Siap' : 'Gamepad Siap',
     countdown: `Mulai ${state.game.countdown}…`,
@@ -156,7 +162,7 @@ export function refreshControllerView(state: RemoteControllerState): void {
     finished: 'Selesai!',
   };
   $('ctrlPhaseLabel').textContent = phaseLabels[phase] ?? 'Siap';
-  $('ctrlMiniScore').textContent = `${Math.floor(state.game.distance)} m · 🥚 ${
+  $('ctrlMiniScore').textContent = `${Math.floor(state.game.distance)} m · Telur ${
     state.game.eggs + state.game.goldenEggs
   }`;
 

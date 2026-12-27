@@ -1,11 +1,11 @@
 {
   "name": "dino-run",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node scripts/trim-models.mjs",
     "start": "node --import tsx server/index.ts",
     "start:http": "node --import tsx server/index.ts --http",
     "test": "node --import tsx --test tests/*.test.ts"

@@ -20,6 +20,15 @@ const MAGNET_DURATION = 8.0;
 const SPAWN_Z = -88;
 const DESPAWN_Z = 14;
 
+// Compact in place without changing the order of collision checks.
+function retainVisible<T extends { z: number; collected?: boolean }>(items: T[]): void {
+  let count = 0;
+  for (const item of items) {
+    if (!item.collected && item.z < DESPAWN_Z) items[count++] = item;
+  }
+  items.length = count;
+}
+
 export interface ObstacleEntity {
   id: number;
   kind: ObstacleKind;
@@ -373,7 +382,7 @@ export class RunnerEngine {
         }
       }
     }
-    this.obstacles = this.obstacles.filter((o) => o.z < DESPAWN_Z);
+    retainVisible(this.obstacles);
 
     // Advance pickups (with magnet pull)
     const magnetOn = this.state.magnetRemaining > 0;
@@ -396,7 +405,7 @@ export class RunnerEngine {
         this.collectPickup(p.kind);
       }
     }
-    this.pickups = this.pickups.filter((p) => !p.collected && p.z < DESPAWN_Z);
+    retainVisible(this.pickups);
 
     // Recompute score
     const multiplier =

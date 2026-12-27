@@ -63,3 +63,8 @@ export class FrameRateGuard {
     return avgFps < 27;
   }
 }
+
+// Cap only the WebGL drawing buffer. HTML text and QR codes stay at native resolution.
+export function litePixelRatio(width: number, height: number): number {
+  return Math.min(1, 1280 / Math.max(1, width), 720 / Math.max(1, height));
+}

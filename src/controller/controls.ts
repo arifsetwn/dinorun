@@ -71,6 +71,12 @@ export function bindControllerButtons(
     swiping = false;
   };
 
+  $('difficulty').onclick = () => {
+    if (state.game.phase === 'lobby') {
+      socket.emit('player:mode', state.game.mode === 'kids' ? 'classic' : 'kids');
+    }
+  };
+
   // Top bar controls
   $('ctrlPauseBtn').onclick = () => {
     if (!state.joined) return;

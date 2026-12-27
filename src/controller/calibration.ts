@@ -125,13 +125,13 @@ export function bindCalibration(
     tryLockLandscape();
     if (!window.isSecureContext) {
       state.sensorText =
-        'Sensor gerak membutuhkan HTTPS. Gunakan Pakai Sentuhan atau jalankan server HTTPS.';
+        'Sensor gerak membutuhkan HTTPS. Gunakan Tombol Sentuh atau jalankan server HTTPS.';
       refresh();
       return;
     }
     if (!('DeviceOrientationEvent' in window)) {
       state.sensorText =
-        'Sensor orientasi tidak tersedia di perangkat ini. Gunakan Pakai Sentuhan.';
+        'Sensor orientasi tidak tersedia di perangkat ini. Gunakan Tombol Sentuh.';
       refresh();
       return;
     }
@@ -172,14 +172,14 @@ export function bindCalibration(
       sampleTimeout = window.setTimeout(() => {
         if (state.mode === 'motion' && !state.lastSampleAt) {
           state.sensorText =
-            'Data sensor tidak masuk. Periksa izin browser atau pilih Pakai Sentuhan.';
+            'Data sensor tidak masuk. Periksa izin browser atau pilih Tombol Sentuh.';
           refresh();
         }
       }, 2200);
     } catch {
       if (reqId !== permissionRequest) return;
       state.sensorText =
-        'Izin sensor ditolak. Kamu tetap bisa bermain penuh dengan Pakai Sentuhan!';
+        'Izin sensor ditolak. Kamu tetap bisa bermain penuh dengan Tombol Sentuh!';
       refresh();
     }
   };
@@ -231,7 +231,7 @@ export function bindCalibration(
     state.sensorText =
       state.mode === 'motion'
         ? 'Pegang HP mendatar seperti setir lalu ketuk Kalibrasi & Siap.'
-        : 'Pilih Gerakan (Setir) atau Sentuhan (Gamepad).';
+        : 'Pilih Setir Gerak atau Tombol Sentuh.';
     emitReady();
   }
 
@@ -254,7 +254,7 @@ export function bindCalibration(
     ) {
       state.lastSampleAt = 0;
       state.ready = false;
-      state.sensorText = 'Data sensor berhenti. Aktifkan lagi atau pilih Pakai Sentuhan.';
+      state.sensorText = 'Data sensor berhenti. Aktifkan lagi atau pilih Tombol Sentuh.';
       emitReady();
     }
   }, 600);

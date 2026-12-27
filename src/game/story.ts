@@ -26,9 +26,9 @@ export const INTRO_STORY_BEATS: StoryBeat[] = [
   },
   {
     id: 'chase',
-    bg: '/story/02-trex-bangun.jpg',
+    bg: '/art/expedition.jpg',
     speaker: 'Raka',
-    line: '“WADUH! T-Rex raksasa mengejar!! Putar setir HP untuk belok, sentak ke atas untuk OLLIE, dan kabur!!”',
+    line: '“Waduh, dia mengejarku! Ayo bantu aku sampai ke gerbang finis!”',
     sfxLabel: '🛹 WUSH!! 💨',
     durationMs: 3600,
   },
